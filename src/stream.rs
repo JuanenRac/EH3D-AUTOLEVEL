@@ -13,7 +13,7 @@
 //! A stopped stream stays stopped. [`Streamer::safe_lines`] is what a sender should do next: the spindle off and a lift to `stream-safe-z-mm` (plus the correction of the place, and never lower
 //! than where the tool stands). Its limits are settings of the file, with conservative defaults.
 
-use crate::gcode::{coord, words, Leveller, Options, Report, MARK};
+use crate::gcode::{coord, words, Leveller, Options, Report, ISOCAM_MARK, MARK};
 use crate::surface::{height, Method};
 use eh3d_levelling::HeightMap;
 use std::fmt;
@@ -102,7 +102,7 @@ impl fmt::Display for Halt {
             HaltReason::Refused(why) => write!(f, "{why}"),
             HaltReason::AlreadyLevelled => write!(
                 f,
-                "line {n}: this program was already levelled by eh3d-autolevel; send the original program"
+                "line {n}: this program was already levelled (by eh3d-autolevel, or by eh3d-isocam with a height map); send the original program"
             ),
             HaltReason::RealtimeCharacter => write!(
                 f,
@@ -124,6 +124,8 @@ pub struct Streamer<'a> {
     /// here and not asked to the leveller, which has already taken in a line that the limits then refuse.
     standing_z: f64,
     standing_shift: f64,
+    /// The option of the same name of [`Options`].
+    accept_isocam_levelled: bool,
 }
 
 impl<'a> Streamer<'a> {
@@ -155,6 +157,7 @@ impl<'a> Streamer<'a> {
             leveller,
             limits,
             decimals: opts.decimals,
+            accept_isocam_levelled: opts.accept_isocam_levelled,
             line: 0,
             sent: 0,
             halted: None,
@@ -175,7 +178,10 @@ impl<'a> Streamer<'a> {
             me.halted = Some(halt.clone());
             Err(halt)
         };
-        if raw.trim_start().starts_with(MARK) {
+        let first = raw.trim_start();
+        if first.starts_with(MARK)
+            || (first.starts_with(ISOCAM_MARK) && !self.accept_isocam_levelled)
+        {
             return stop(self, HaltReason::AlreadyLevelled);
         }
         let mut out = String::new();

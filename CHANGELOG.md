@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A program that already follows a height map is not levelled again:** EH3D-ISOCAM can write its programs along a height map, and levelling such a program a second time doubled the correction of Z. `apply`, the window and `stream` now refuse it with the number of the line. The setting `isocam-levelled = accept` takes it all the same (the default is `refuse`). The zero of the correction is the same in both programs and a test with the same map says so.
+- **3 more tests** of the Rust code, for the above.
+
 ## [0.1.5] - G80 with a move is refused and accents never reach the controller (not tried on a machine)
 
 - **`G80` and a move on the same line are refused (safety, changes what is accepted):** `G80 G0 Z5` and `G0 G80 Z5` are two codes of one group, which a controller refuses and the shared G-code reader tells as `word-repeated`; they were taken as a move. Write `G80` on a line of its own.
