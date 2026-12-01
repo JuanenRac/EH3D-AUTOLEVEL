@@ -423,6 +423,19 @@
             "zh": "需求登记表的测试：每项都指明存在的测试和一致的状态",
             "pt": "testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente"
           }
+        },
+        {
+          "name": "zero.rs",
+          "desc": {
+            "en": "the zero of the correction shared with ISOCAM and no second levelling",
+            "es": "el cero de la corrección común con ISOCAM y sin segunda nivelación",
+            "de": "der mit ISOCAM gemeinsame Nullpunkt und keine zweite Korrektur",
+            "fr": "le zéro commun avec ISOCAM et pas de second nivellement",
+            "it": "lo zero comune con ISOCAM e nessun secondo livellamento",
+            "ja": "ISOCAM と共通のゼロ点と二重補正の拒否",
+            "zh": "与 ISOCAM 共用的零点，且不重复修正",
+            "pt": "o zero comum com o ISOCAM e sem segundo nivelamento"
+          }
         }
       ]
     },

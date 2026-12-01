@@ -1,5 +1,5 @@
 //! The settings file of the project: `key = value`, one per line, `#` starts a comment. Today it has five keys: `decimals`, the number of decimals the coordinates of the levelled
-//! program are written with, `max-lines`, the most lines the levelled program may have, and `warn-shift-mm`, the correction of Z above which a warning is shown. The command line takes the same keys as options (`--decimals 3`, `--max-lines 5000`, `--warn-shift 0.3`), which win over the file. `a-axis-compensation` (`off` or `tilt`; `--a-compensation`) and `a-axis-radius-mm` (`--a-radius`) add to Z the tilt that the turn of the axis A brings, and `b-axis-compensation` and `b-axis-radius-mm` (`--b-compensation`, `--b-radius`) the same for the axis B, and `unknown-axis` (`assume-zero` or `refuse`; `--unknown-axis`) says what a move does that leaves out an axis the program has not set yet; the axis C turns about Z and needs none. `arcs` (`refuse` or `cut`; `--arcs`) and `arc-tolerance-mm` (`--arc-tolerance`) say whether an arc (G2, G3) is cut in straight pieces and how far a piece may stray from it. The keys `stream-min-z-mm`, `stream-max-shift-mm`, `stream-outside-mm` and `stream-safe-z-mm` are the limits of the streaming emitter (see `stream`). The keys `server_address`, `server_token`, `server_machine`, `server_timeout_s`, `server_retries`, `server_mdns` and `server_max_answer_mib` set the link to the EH3D server (see `server`). A line that makes no sense is an error that says its number.
+//! program are written with, `max-lines`, the most lines the levelled program may have, and `warn-shift-mm`, the correction of Z above which a warning is shown. The command line takes the same keys as options (`--decimals 3`, `--max-lines 5000`, `--warn-shift 0.3`), which win over the file. `a-axis-compensation` (`off` or `tilt`; `--a-compensation`) and `a-axis-radius-mm` (`--a-radius`) add to Z the tilt that the turn of the axis A brings, and `b-axis-compensation` and `b-axis-radius-mm` (`--b-compensation`, `--b-radius`) the same for the axis B, and `unknown-axis` (`assume-zero` or `refuse`; `--unknown-axis`) says what a move does that leaves out an axis the program has not set yet; the axis C turns about Z and needs none. `isocam-levelled` (`refuse` or `accept`) says what is done with a program that EH3D-ISOCAM already wrote along a height map. `arcs` (`refuse` or `cut`; `--arcs`) and `arc-tolerance-mm` (`--arc-tolerance`) say whether an arc (G2, G3) is cut in straight pieces and how far a piece may stray from it. The keys `stream-min-z-mm`, `stream-max-shift-mm`, `stream-outside-mm` and `stream-safe-z-mm` are the limits of the streaming emitter (see `stream`). The keys `server_address`, `server_token`, `server_machine`, `server_timeout_s`, `server_retries`, `server_mdns` and `server_max_answer_mib` set the link to the EH3D server (see `server`). A line that makes no sense is an error that says its number.
 
 use crate::arcs::{
     parse_tolerance, DEFAULT_ARC_TOLERANCE_MM, MAX_ARC_TOLERANCE_MM, MIN_ARC_TOLERANCE_MM,
@@ -43,6 +43,8 @@ pub struct Settings {
     pub arc_tolerance_mm: f64,
     /// The limits of the streaming emitter.
     pub stream: StreamLimits,
+    /// Whether a program that EH3D-ISOCAM wrote along a height map is levelled all the same (`isocam-levelled = refuse` or `accept`; refused by default).
+    pub accept_isocam_levelled: bool,
 }
 
 impl Settings {
@@ -57,6 +59,7 @@ impl Settings {
         opts.unknown_axis = self.unknown_axis;
         opts.arcs = self.arcs;
         opts.arc_tolerance_mm = self.arc_tolerance_mm;
+        opts.accept_isocam_levelled = self.accept_isocam_levelled;
     }
 }
 
@@ -75,6 +78,7 @@ impl Default for Settings {
             arcs: ArcMode::Refuse,
             arc_tolerance_mm: DEFAULT_ARC_TOLERANCE_MM,
             stream: StreamLimits::default(),
+            accept_isocam_levelled: false,
         }
     }
 }
@@ -310,6 +314,7 @@ pub fn parse(text: &str) -> Result<Settings, String> {
                 settings.spike_mm = parse_spike(value).map_err(|e| format!("line {n}: {e}"))?;
             }
             "arcs"
+            | "isocam-levelled"
             | "arc-tolerance-mm"
             | "stream-min-z-mm"
             | "stream-max-shift-mm"
@@ -322,6 +327,17 @@ pub fn parse(text: &str) -> Result<Settings, String> {
                 let bad = |e: String| format!("line {n}: {e}");
                 match key {
                     "arcs" => settings.arcs = parse_arcs(value).map_err(bad)?,
+                    "isocam-levelled" => {
+                        settings.accept_isocam_levelled = match value {
+                            "refuse" => false,
+                            "accept" => true,
+                            _ => {
+                                return Err(bad(format!(
+                                    "isocam-levelled '{value}' must be refuse or accept"
+                                )))
+                            }
+                        }
+                    }
                     "arc-tolerance-mm" => {
                         settings.arc_tolerance_mm = parse_tolerance(value).map_err(bad)?
                     }

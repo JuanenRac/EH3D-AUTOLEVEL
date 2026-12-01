@@ -116,6 +116,8 @@ pub struct Options {
     pub arc_tolerance_mm: f64,
     /// Where the tool stands when the program starts (X, Y and Z, as the machine reports them, so with the correction of the table in Z); `None` is the way it always was: at 0 on every axis.
     pub start: Option<[f64; 3]>,
+    /// Whether a program that EH3D-ISOCAM wrote along a height map is levelled all the same (`false` by default: its Z already follows a table).
+    pub accept_isocam_levelled: bool,
 }
 
 impl Default for Options {
@@ -134,6 +136,7 @@ impl Default for Options {
             arcs: ArcMode::Refuse,
             arc_tolerance_mm: DEFAULT_ARC_TOLERANCE_MM,
             start: None,
+            accept_isocam_levelled: false,
         }
     }
 }
@@ -496,6 +499,16 @@ pub fn levelled_line(text: &str) -> Option<usize> {
         .map(|i| i + 1)
 }
 
+/// The start of the comment that EH3D-ISOCAM writes on a program whose Z already follows a height map.
+pub const ISOCAM_MARK: &str = "(Z follows the height map";
+
+/// The number of the line that says EH3D-ISOCAM made the program follow a height map, when the text has one.
+pub fn isocam_levelled_line(text: &str) -> Option<usize> {
+    text.lines()
+        .position(|l| l.trim_start().starts_with(ISOCAM_MARK))
+        .map(|i| i + 1)
+}
+
 /// The corrected program with a comment line that says it was levelled, with which map (a hash of its text), reference point, method and piece length. The comment goes first,
 /// or after the `%` that some postprocessors put at the start. A program with the mark is refused by `correct`, so a levelled program is never levelled twice.
 pub fn mark(program: &str, map: &HeightMap, opts: &Options) -> String {
@@ -547,6 +560,9 @@ pub fn mark_with_header(
 pub fn correct(text: &str, map: &HeightMap, opts: &Options) -> Result<(String, Report), String> {
     if let Some(n) = levelled_line(text) {
         return Err(format!("line {n}: this program was already levelled by eh3d-autolevel; level the original program, not its output"));
+    }
+    if let Some(n) = isocam_levelled_line(text).filter(|_| !opts.accept_isocam_levelled) {
+        return Err(format!("line {n}: this program was already levelled: eh3d-isocam wrote it along a height map, and a second correction would double it; level the program written without the map, or set isocam-levelled = accept"));
     }
     let mut leveller = Leveller::new(map, opts)?;
     let mut out = String::new();
