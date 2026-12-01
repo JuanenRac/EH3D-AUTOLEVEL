@@ -574,3 +574,50 @@ fn the_lift_after_a_stop_on_the_first_line_stays_at_the_start_that_was_given() {
     let safe = stopped_safe_lines(&map, &opts, "M3 S1000\nG4 P1\nG1 X500 Y10 F100\n");
     assert_eq!(safe, ["M5", "G0 Z50.000"]);
 }
+
+#[test]
+fn a_stream_that_could_not_verify_part_of_the_job_is_inconclusive() {
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_eh3d-autolevel"))
+            .args(args)
+            .env("LC_ALL", "en_US.UTF-8")
+            .output()
+            .unwrap();
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    let path = |name: &str| format!("{}/stream-unsure-{name}", env!("CARGO_TARGET_TMPDIR"));
+    let (map, program, nothing, cfg) = (
+        path("map.txt"),
+        path("job.nc"),
+        path("nothing.nc"),
+        path("zero.cfg"),
+    );
+    assert_eq!(
+        run(&["demo-map", &map, "0", "0", "100", "100", "5", "5"]).0,
+        Some(0)
+    );
+    std::fs::write(&program, PROGRAM).unwrap();
+    std::fs::write(&nothing, "G90 G21\nM3 S1000\nM5\nM2\n").unwrap();
+    std::fs::write(&cfg, "inconclusive-exit-zero = yes\n").unwrap();
+    // a program with no move, and a reference point that nobody measured
+    for args in [
+        vec!["stream", &map, &nothing],
+        vec!["stream", &map, &program, "--ref", "150,50"],
+    ] {
+        let (code, out, e) = run(&args);
+        assert_eq!(code, Some(2), "{args:?}: {out}{e}");
+        assert!(e.contains("Inconclusive"), "{args:?}: {e}");
+        let mut old = args.clone();
+        old.extend(["--config", cfg.as_str()]);
+        let (code, out, e) = run(&old);
+        assert_eq!(code, Some(0), "{old:?}: {out}{e}");
+        assert!(e.contains("Inconclusive"), "{old:?}: {e}");
+    }
+    let (code, out, e) = run(&["stream", &map, &program, "--json"]);
+    assert_eq!(code, Some(0), "{out}{e}");
+    assert!(out.contains("\"not_checked\":0"), "{out}");
+}

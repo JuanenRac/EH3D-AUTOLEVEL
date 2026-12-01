@@ -10,6 +10,7 @@ use eh3d_autolevel::gcode::{
     a_axis_notice, b_axis_notice, correct, mark_with_header, outside_warning, realtime_warning,
     report_json, shift_warning, Options,
 };
+use eh3d_autolevel::lang::{Lang, Msg};
 use eh3d_autolevel::server;
 use eh3d_autolevel::start;
 use eh3d_autolevel::stream::{send_program, SimMachine, StreamLimits};
@@ -23,7 +24,7 @@ use std::process::ExitCode;
 const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the height map of the table
 
   eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--json]
-  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops
+  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
   eh3d-autolevel config                            every setting with its default, as a file
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
   eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
@@ -43,7 +44,8 @@ The output of apply and of stream --out is never the program or the map that are
 A, B and C are interpolated like X and Y when a cutting move is cut in pieces.
 --arcs cut (refuse by default; key `arcs`) cuts an arc (G2, G3 in the plane of X and Y, with I and J or with R) in straight pieces that follow the table; --arc-tolerance MM (key `arc-tolerance-mm`, 0.001 to 1, 0.01 by default) is the most a piece may stray from the arc, and a piece is never longer than --segment either.
 --start X,Y,Z says where the tool stands when the program starts (as the machine reports it, so with the correction of the table in Z); --start-report FILE reads it from a saved status report of GRBL or answer to M114 of Marlin. Without either the program is taken to start at 0 on every axis.
-stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 2 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine.
+stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 2 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine. A stream that does not stop is still inconclusive, and ends with 2, when the program has
+no move or the reference point is outside the measured area; inconclusive-exit-zero = yes in the file of --config ends it with 0.
 MAP.txt is the file that the probe of the suite writes (first line: levelling 1). Absolute millimetres; straight moves, and arcs when --arcs cut is given; G91 and G20 are refused with their line.";
 
 /// The text of a file given on the command line, with the same size limit as the window.
@@ -171,14 +173,17 @@ fn take_arc_and_start_options(args: &mut Vec<String>, opts: &mut Options) -> Res
     Ok(())
 }
 
-/// `stream MAP.txt IN.nc`: the program goes through the emitter, line by line, to a simulated machine. `Ok(true)` when the stream stopped before the end of the program.
+/// `stream MAP.txt IN.nc`: the program goes through the emitter, line by line, to a simulated machine. `Ok(true)` when the verification did not pass: the stream stopped before the
+/// end of the program, or it did not stop and part of the job could not be verified.
 fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
     let mut opts = Options::default();
     let mut limits = StreamLimits::default();
+    let mut exit_zero = false;
     if let Some(path) = flag(&mut args, "--config")? {
         let settings = config::parse(&read_text(&path)?).map_err(|e| format!("{path}: {e}"))?;
         settings.apply_to(&mut opts);
         limits = settings.stream;
+        exit_zero = settings.inconclusive_exit_zero;
     }
     take_arc_and_start_options(&mut args, &mut opts)?;
     if let Some(s) = flag(&mut args, "--segment")? {
@@ -213,10 +218,24 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
         )?;
     }
     let halt_text = outcome.halt.as_ref().map(|h| h.to_string());
+    // what a stream that went to the end could not verify: with any of it, not stopping is not a pass
+    let mut unverified = Vec::new();
+    if halt_text.is_none() {
+        if outcome.report.moves == 0 {
+            unverified.push("the program has no move".to_string());
+        }
+        if outcome.report.reference_outside_mm > 0.0 {
+            unverified.push(format!(
+                "the reference point lies {:.2} mm outside the measured area, so every height is taken from a guess",
+                outcome.report.reference_outside_mm
+            ));
+        }
+    }
     if json {
         use eh3d_autolevel::surface::json_number as jn;
         println!(
-            "{{\"stopped\":{},\"stop_line\":{},\"stop_reason\":{},\"sent\":{},\"safe_lines\":{},\"deepest_mm\":{},\"rapid_into_table\":{},\"moves\":{},\"pieces_added\":{},\"arcs_cut\":{}}}",
+            "{{\"not_checked\":{},\"stopped\":{},\"stop_line\":{},\"stop_reason\":{},\"sent\":{},\"safe_lines\":{},\"deepest_mm\":{},\"rapid_into_table\":{},\"moves\":{},\"pieces_added\":{},\"arcs_cut\":{}}}",
+            unverified.len(),
             outcome.halt.is_some(),
             outcome.halt.as_ref().map_or("null".to_string(), |h| h.line.to_string()),
             outcome.halt.as_ref().map_or("null".to_string(), |h| format!("\"{}\"", h.reason.code())),
@@ -243,7 +262,14 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
         eprintln!("then sent: {}", outcome.safe.join(" ; "));
         return Ok(true);
     }
-    Ok(false)
+    if unverified.is_empty() {
+        return Ok(false);
+    }
+    eprintln!("{}", Msg::VerdictInconclusive.tr(Lang::from_env()));
+    for part in &unverified {
+        eprintln!("not verified: {part}");
+    }
+    Ok(!exit_zero)
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
@@ -705,7 +731,7 @@ fn main() -> ExitCode {
     if args.first().map(String::as_str) == Some("stream") {
         return match stream_command(args[1..].to_vec()) {
             Ok(false) => ExitCode::SUCCESS,
-            // the verification did not pass: the stream stopped
+            // the verification did not pass: the stream stopped, or part of the job could not be verified
             Ok(true) => ExitCode::from(2),
             Err(e) => {
                 eprintln!("error: {e}");

@@ -99,6 +99,7 @@ pub enum Msg {
     ZoomHint,
     NoFile,
     Ready,
+    VerdictInconclusive,
     Failed,
     Written,
     SameFile,
@@ -160,7 +161,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 69] = [
+    pub const ALL: [Msg; 70] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -172,6 +173,7 @@ impl Msg {
         Msg::ZoomHint,
         Msg::NoFile,
         Msg::Ready,
+        Msg::VerdictInconclusive,
         Msg::Failed,
         Msg::Written,
         Msg::SameFile,
@@ -334,6 +336,16 @@ impl Msg {
                 "（ファイルなし）",
                 "（无文件）",
                 "(sem ficheiro)",
+            ],
+            Msg::VerdictInconclusive => [
+                "Inconclusive: part of the job could not be verified, so this is not a pass",
+                "No concluyente: una parte del trabajo no se pudo verificar, así que esto no es un aprobado",
+                "Nicht schlüssig: ein Teil des Auftrags konnte nicht geprüft werden, daher ist die Prüfung nicht bestanden",
+                "Non concluant : une partie du travail n'a pas pu être vérifiée, ce n'est donc pas une réussite",
+                "Non conclusivo: una parte del lavoro non è stata verificata, quindi la verifica non è superata",
+                "判定できません：ジョブの一部を確認できなかったため、合格ではありません",
+                "无法定论：作业的一部分未能验证，因此不能算通过",
+                "Inconclusivo: uma parte do trabalho não pôde ser verificada, por isso isto não é uma aprovação",
             ],
             Msg::Ready => [
                 "Ready",

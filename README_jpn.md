@@ -17,7 +17,7 @@
 
 ---
 
-**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-autolevel`）で、コンピューター上で実行される 307 件のテストがあります：テーブルの高さマップで G コード プログラムの Z を補正し、移動を表面に沿った短い区間に分割します。ウィンドウ（`--features gui` でビルド）はG コード プログラムと高さマップを開き、テーブルを色付きメッシュで表示してその上に補正後のパスを重ね、書き出すが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
+**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-autolevel`）で、コンピューター上で実行される 308 件のテストがあります：テーブルの高さマップで G コード プログラムの Z を補正し、移動を表面に沿った短い区間に分割します。ウィンドウ（`--features gui` でビルド）はG コード プログラムと高さマップを開き、テーブルを色付きメッシュで表示してその上に補正後のパスを重ね、書き出すが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | バージョン | `0.1.5` |
 | 成熟度 | 機能する |
-| テスト | 307 |
+| テスト | 308 |
 | 技術スタック | Rust |
 | 実機での動作 | 未試験：ここにあるものは機械で動かしたことがありません |
 
@@ -46,7 +46,7 @@
 |---|---|---|
 | コア | 🟡 | テーブルの高さマップで G コード プログラムの Z を補正し、移動を表面に沿った短い区間に分割します。コンピューター上で通常入力と破損入力でテスト済み。実際のファイルの集まりでは未確認。 |
 | コマンドライン | 🟡 | `eh3d-autolevel` はライブラリと同じ関数を実行して結果を表示します。エラーはメッセージと 0 以外の終了コードで返ります。 |
-| テスト | 🟡 | 307 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプローブノードの障害を含む測定セッションのシミュレーション（障害の注入と復旧を含む）も含まれます。 |
+| テスト | 🟡 | 308 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプローブノードの障害を含む測定セッションのシミュレーション（障害の注入と復旧を含む）も含まれます。 |
 | セキュリティ | 🟡 | 安全な Rust のみ（`forbid(unsafe_code)`）。受け取ったファイルでパニックせず、不正な値は理由付きのエラーになります。独立したレビューはありません。 |
 | ウィンドウ | 🟠 | 作成済み（egui、`--features gui`）：プログラムと高さマップを開くかドロップ、テーブルのシミュレート、色付きメッシュのテーブルと補正後のパスの表示、拡大縮小と移動、補正の設定、書き出し。ロジックはテスト済みですが、まだビルドも画面での確認もしていません。 |
 | 実機 | 🔴 | 未試験：ここにあるものは機械で実行したことがありません。 |
@@ -97,7 +97,7 @@ EH3D-AUTOLEVEL は EH3D Fabrication Suite のプログラムの一つです。�
 * **レベリング後のプログラムは標準ヘッダで始まります:** 生成元とそのバージョン、単位、元のプログラムとそのSHA-256、工具が、印の前のコメント行として入ります。テストは結果をスイートのリーダーで読み直し、警告、材料への早送り、スピンドルが止まったままの切削が1つも見つからないことを確かめます。
 * **疑わしい測定値、マップの粗さ、未測定の点：** `info` と `apply` は、隣接する点から得られる値より `--spike MM`（または設定ファイルの `spike-mm`、0〜10 mm、既定は 0.1、0 で確認なし）を超えて高いまたは低い点（滑ったプローブ、先端の下の切りくず）を表示します。最もずれている点だけを一覧し、`apply` を止めることはありません。`info` はさらに、グリッドの範囲と間隔、粗さ（最も近い平面までの距離の二乗平均平方根）、未測定の点の番号も表示します。`--json` は `info` または `apply` の結果を他のプログラム向けに 1 つの JSON オブジェクトとして表示し、`demo-map` は `--noise MM`、`--seed N`、`--bad 列,行,MM` を受け付けて、読み取り誤差と不良点を含む模擬マップを作り、確認を試せるようにします。コンピューター上でのみテストしています。
 * **円弧の分割（既定ではオフ）：** 設定ファイルの `arcs = cut`（または `--arcs cut`）で、円弧（X と Y の平面の G2、G3。I と J、R、または全円）を、端点が円上にある直線の小片に分割します。`arc-tolerance-mm`（0.001〜1 mm、既定は 0.01、`--arc-tolerance`）は小片が円弧から外れてよい最大量で、小片はセグメント長より長くなりません。各小片の Z はマップがその端点について与える値になり、Z は円弧に沿って直線的に変化します（らせん）。中心がない、半径が小さすぎる、終点が円上にない円弧は、行番号付きで拒否されます。コンピュータ上でのみ試験済みです。
-* **送信中の補正：** `eh3d-autolevel stream MAP.txt IN.nc` は、送信プログラムと同じように、プログラムを 1 行ずつ水平補正するエミッタに通して模擬機械へ送ります。ある行が測定範囲を `stream-outside-mm` を超えて外れる、`stream-min-z-mm` より下がる、Z の補正が `stream-max-shift-mm` を超える、または補正できない場合、スピンドルを止め工具を持ち上げて停止し、終了コード 2 で終わります。その行は何も送られません。上限と `stream-safe-z-mm` は設定ファイルのキーで、既定値は慎重です。実機には何も送らず、スイートの送信プログラムはまだこれを呼び出しません。
+* **送信中の補正：** `eh3d-autolevel stream MAP.txt IN.nc` は、送信プログラムと同じように、プログラムを 1 行ずつ水平補正するエミッタに通して模擬機械へ送ります。ある行が測定範囲を `stream-outside-mm` を超えて外れる、`stream-min-z-mm` より下がる、Z の補正が `stream-max-shift-mm` を超える、または補正できない場合、スピンドルを止め工具を持ち上げて停止し、終了コード 2 で終わります。その行は何も送られません。上限と `stream-safe-z-mm` は設定ファイルのキーで、既定値は慎重です。実機には何も送らず、スイートの送信プログラムはまだこれを呼び出しません。 最後まで送れた場合でも、プログラムに動作がないか、基準点が測定範囲の外にあるときは判定できず、2 で終了します。これは合格ではありません。設定ファイルの `inconclusive-exit-zero = yes` を指定するとこの実行は 0 で終了しますが、出力にはその旨が表示されます。
 * **開始位置：** `--start X,Y,Z` または `--start-report FILE`（保存した GRBL のステータス報告、または Marlin の `M114` の応答。スイートのコントローラクレートの読み取り処理で読みます）で、全軸が 0 と仮定する代わりに、プログラム開始時の工具位置を指定します。機械が報告する Z にはすでにテーブルの補正が含まれているため、プログラム自身の Z はそこから求めます。移動中またはアラーム中の機械や、ワークオフセットのない報告は位置を与えません。スイートの模擬 GRBL に対して試験済みで、実機ではありません。
 
 ## 🔒 セキュリティと安全
@@ -116,7 +116,7 @@ EH3D-AUTOLEVEL は EH3D Fabrication Suite のプログラムの一つです。�
 
 ```text
 eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--json]
-eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops
+eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
 eh3d-autolevel config                            every setting with its default, as a file
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
@@ -145,7 +145,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 テスト
 
-テストは 307 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
+テストは 308 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
 
 ## 🏗️ ビルドとリリース
 

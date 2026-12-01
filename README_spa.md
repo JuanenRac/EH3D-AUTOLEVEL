@@ -17,7 +17,7 @@
 
 ---
 
-**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-autolevel`) con 307 pruebas que se ejecutan en un ordenador: corrige la Z de un programa G-code con el mapa de alturas de la mesa, partiendo los movimientos en trozos que siguen la superficie. Tiene una ventana (se compila con `--features gui`) que abre un programa G-code y un mapa de alturas, muestra la mesa como una malla coloreada con las trayectorias niveladas encima y exporta, pero todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
+**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-autolevel`) con 308 pruebas que se ejecutan en un ordenador: corrige la Z de un programa G-code con el mapa de alturas de la mesa, partiendo los movimientos en trozos que siguen la superficie. Tiene una ventana (se compila con `--features gui`) que abre un programa G-code y un mapa de alturas, muestra la mesa como una malla coloreada con las trayectorias niveladas encima y exporta, pero todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Versión | `0.1.5` |
 | Madurez | Funcional |
-| Pruebas | 307 |
+| Pruebas | 308 |
 | Pila tecnológica | Rust |
 | En hardware real | No probado: nada de esto se ha ejecutado en una máquina |
 
@@ -46,7 +46,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 |---|---|---|
 | Núcleo | 🟡 | corrige la Z de un programa G-code con el mapa de alturas de la mesa, partiendo los movimientos en trozos que siguen la superficie; probado en un ordenador con entradas normales y dañadas, no con una colección de ficheros reales. |
 | Línea de comandos | 🟡 | `eh3d-autolevel` ejecuta las mismas funciones que la biblioteca e imprime el resultado; cada error vuelve como mensaje y un código de salida distinto de cero. |
-| Pruebas | 🟡 | 307 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. Incluyen una simulación con semilla fija de una sesión de palpado con los fallos del nodo palpador, con fallos inyectados y recuperación. |
+| Pruebas | 🟡 | 308 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. Incluyen una simulación con semilla fija de una sesión de palpado con los fallos del nodo palpador, con fallos inyectados y recuperación. |
 | Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los ficheros recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
 | Ventana | 🟠 | Escrita (egui, `--features gui`): abrir o soltar un programa y un mapa de alturas, simular una mesa, ver la mesa como malla coloreada y las trayectorias niveladas, zoom y desplazamiento, ajustar la nivelación, exportar; su lógica está probada, pero todavía no se ha compilado ni visto en una pantalla. |
 | Hardware real | 🔴 | No probado: nada de esto se ha ejecutado en una máquina. |
@@ -97,7 +97,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 * **El programa nivelado empieza con la cabecera estándar:** el generador y su versión, las unidades, el programa de origen con su SHA-256 y las herramientas, como líneas de comentario antes de la marca; las pruebas vuelven a leer el resultado con el lector de la suite y no encuentran ningún aviso, ningún movimiento rápido dentro del material ni ningún corte con el husillo parado.
 * **Lecturas dudosas, la rugosidad del mapa y los puntos sin medir:** `info` y `apply` muestran un punto del mapa que marca más de `--spike MM` (o `spike-mm` en el fichero de ajustes, de 0 a 10 mm, 0,1 por defecto, 0 para no comprobar) por encima o por debajo de lo que dan sus vecinos (una sonda que resbaló, una viruta bajo la punta), listando solo el punto que más se aparta y sin detener nunca `apply`; `info` imprime además el área y el espaciado de la rejilla, la rugosidad (la distancia cuadrática media al plano más próximo) y los números de los puntos que no se midieron. `--json` imprime el resultado de `info` o de `apply` como un único objeto JSON para otros programas, y `demo-map` admite `--noise MM`, `--seed N` y `--bad COL,FILA,MM` para hacer un mapa simulado con errores de lectura y un punto malo, de modo que la comprobación pueda probarse. Probado solo en un ordenador.
 * **Arcos partidos en trozos (apagado por defecto):** con `arcs = cut` en el fichero de configuración (o `--arcs cut`), un arco (G2, G3 en el plano de X e Y, con I y J, con R o como círculo completo) se parte en trozos rectos cuyos extremos están sobre la circunferencia; `arc-tolerance-mm` (de 0,001 a 1 mm, 0,01 por defecto; `--arc-tolerance`) es lo máximo que un trozo puede separarse del arco, un trozo nunca es más largo que el segmento, cada trozo recibe la Z que da el mapa en su extremo y la Z avanza en línea recta a lo largo del arco (una hélice). Un arco sin centro, con un radio demasiado pequeño o con un extremo que no está en la circunferencia se rechaza con el número de la línea. Probado solo en un ordenador.
-* **La corrección mientras se envía el programa:** `eh3d-autolevel stream MAP.txt IN.nc` pasa el programa por un emisor que lo nivela línea a línea, como lo haría un programa de envío, hacia una máquina simulada. Se detiene, con el husillo apagado y la herramienta levantada, y termina con el código 2 cuando una línea sale del área medida en más de `stream-outside-mm`, bajaría de `stream-min-z-mm`, recibe una corrección de Z superior a `stream-max-shift-mm` o no se puede nivelar; de esa línea no se envía nada. Los límites y `stream-safe-z-mm` son claves del fichero de configuración con valores por defecto prudentes. No se envía nada a una máquina real y el programa de envío de la suite todavía no lo llama.
+* **La corrección mientras se envía el programa:** `eh3d-autolevel stream MAP.txt IN.nc` pasa el programa por un emisor que lo nivela línea a línea, como lo haría un programa de envío, hacia una máquina simulada. Se detiene, con el husillo apagado y la herramienta levantada, y termina con el código 2 cuando una línea sale del área medida en más de `stream-outside-mm`, bajaría de `stream-min-z-mm`, recibe una corrección de Z superior a `stream-max-shift-mm` o no se puede nivelar; de esa línea no se envía nada. Los límites y `stream-safe-z-mm` son claves del fichero de configuración con valores por defecto prudentes. No se envía nada a una máquina real y el programa de envío de la suite todavía no lo llama. Un envío que llega al final tampoco es concluyente, y termina con 2, cuando el programa no tiene movimientos o el punto de referencia queda fuera del área medida: eso no es un aprobado. `inconclusive-exit-zero = yes` en el fichero de configuración termina esa ejecución con 0, y la salida lo sigue diciendo.
 * **La posición inicial:** `--start X,Y,Z` o `--start-report FICHERO` (un informe de estado de GRBL guardado o la respuesta a `M114` de Marlin, leídos con los lectores del crate de controladores de la suite) dicen dónde está la herramienta al empezar el programa, en vez de suponer 0 en cada eje; la Z que informa una máquina ya incluye la corrección de la mesa, así que la Z propia del programa se calcula a partir de ella. Una máquina en movimiento o en alarma, o un informe sin el desplazamiento de trabajo, no da posición. Probado contra el GRBL simulado de la suite, no contra una máquina real.
 
 ## 🔒 Seguridad y protección
@@ -116,7 +116,7 @@ La biblioteca es `eh3d_autolevel` (`use eh3d_autolevel::...`); la línea de coma
 
 ```text
 eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--json]
-eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops
+eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
 eh3d-autolevel config                            every setting with its default, as a file
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
@@ -145,7 +145,7 @@ Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot 
 
 ## 🧪 Pruebas
 
-El conjunto tiene 307 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
+El conjunto tiene 308 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilación y publicación
 
