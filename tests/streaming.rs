@@ -606,7 +606,14 @@ fn a_stream_that_could_not_verify_part_of_the_job_is_inconclusive() {
     // a program with no move, and a reference point that nobody measured
     for args in [
         vec!["stream", &map, &nothing],
-        vec!["stream", &map, &program, "--ref", "150,50"],
+        vec![
+            "stream",
+            &map,
+            &program,
+            "--ref",
+            "150,50",
+            "--allow-reference-outside",
+        ],
     ] {
         let (code, out, e) = run(&args);
         assert_eq!(code, Some(2), "{args:?}: {out}{e}");

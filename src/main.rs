@@ -24,7 +24,7 @@ use std::process::ExitCode;
 const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the height map of the table
 
   eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
-  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
+  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
   eh3d-autolevel config                            every setting with its default, as a file
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
   eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
@@ -45,8 +45,8 @@ The output of apply and of stream --out is never the program or the map that are
 A, B and C are interpolated like X and Y when a cutting move is cut in pieces.
 --arcs cut (refuse by default; key `arcs`) cuts an arc (G2, G3 in the plane of X and Y, with I and J or with R) in straight pieces that follow the table; --arc-tolerance MM (key `arc-tolerance-mm`, 0.001 to 1, 0.01 by default) is the most a piece may stray from the arc, and a piece is never longer than --segment either.
 --start X,Y,Z says where the tool stands when the program starts (as the machine reports it, so with the correction of the table in Z); --start-report FILE reads it from a saved status report of GRBL or answer to M114 of Marlin. Without either the program is taken to start at 0 on every axis.
-stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 2 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine. A stream that does not stop is still inconclusive, and ends with 2, when the program has
-no move or the reference point is outside the measured area; inconclusive-exit-zero = yes in the file of --config ends it with 0.
+stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 2 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine. stream refuses, as apply does, when the reference point (--ref) is outside the measured area: it ends with 1, says how far outside the point is and keeps nothing (--out is not written); --allow-reference-outside lets it run. A stream that does not stop is still inconclusive, and ends with 2, when the program has
+no move or, with that option, the reference point is outside the measured area; inconclusive-exit-zero = yes in the file of --config ends it with 0.
 MAP.txt is the file that the probe of the suite writes (first line: levelling 1). Absolute millimetres; straight moves, and arcs when --arcs cut is given; G91 and G20 are refused with their line.";
 
 /// The text of a file given on the command line, with the same size limit as the window.
@@ -198,6 +198,7 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
         opts.method = Method::Bicubic;
     }
     let out_path = flag(&mut args, "--out")?;
+    let allow_reference_outside = switch(&mut args, "--allow-reference-outside");
     let json = switch(&mut args, "--json");
     if args.len() < 2 {
         return Err("stream needs a map and an input program".into());
@@ -210,6 +211,13 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
     let text = read_text(&args[1])?;
     let mut machine = SimMachine::new(&map, opts.reference, opts.method);
     let outcome = send_program(&text, &map, &opts, limits, &mut machine)?;
+    // a reference point outside the measured area means that every height is taken from a guess: nothing is kept (not even with --out) and the run does not pass, unless it is asked for
+    if outcome.report.reference_outside_mm > 0.0 && !allow_reference_outside {
+        return Err(fill(
+            Msg::ReferenceOutsideRefused.tr(Lang::from_env()),
+            &[format!("{:.2}", outcome.report.reference_outside_mm).as_str()],
+        ));
+    }
     if let Some(path) = &out_path {
         let mut body: Vec<&str> = outcome.sent.iter().map(String::as_str).collect();
         body.extend(outcome.safe.iter().map(String::as_str));
