@@ -313,7 +313,7 @@ fn random_program(rng: &mut Rng) -> String {
 fn nothing_that_is_written_is_beyond_the_limit_whatever_the_heights_of_the_map() {
     let calm = [0.0, 0.3, -0.2, 0.1];
     let wild = [0.0, 3.0e5, -3.0e5, 9.0e5, -9.0e5, 1.0e300, -1.0e300];
-    let mut rng = Rng(0x0DDB_A11D_EAD_BEEF);
+    let mut rng = Rng(0x00DD_BA11_DEAD_BEEF);
     let (mut written, mut refused) = (0, 0);
     for _ in 0..200 {
         let mut m = HeightMap::new(Grid::new((0.0, 0.0, 100.0, 100.0), 3, 3));
