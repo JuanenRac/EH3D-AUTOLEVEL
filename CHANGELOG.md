@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A map probed along one line works with `--bicubic` (fix):** a map whose area has no width (or no height) gave the bicubic method a 0/0, so every point on that line had "no height" and the program was refused (and the points beside it read another column than the bilinear method does). The bicubic height now takes such an area as the bilinear one does, and a point that is not a number has none.
+- **A corrected coordinate beyond 1000000 mm is refused (fix, changes what is written):** a map with absurd heights (or an arc of a huge radius) wrote Z, X or Y with hundreds of digits, or as `inf`; the program is now refused with the number of the line, and `stream` stops on it, as it does for a target beyond the limit.
+- **A file that starts with the UTF-8 mark of Windows is read (fix):** a map or a program saved by an editor that puts the mark first was refused (`levelling 1` or `G21` were not what the first line said); the mark is left out, for the settings file of the server link too, which now also has the size limit of every other file.
+- **`demo-map --noise` with the seed 11400714819323198485 (fix):** the generator started at 0 and stayed there, so every point got the same error instead of a noise. It starts at another number then.
+- **A value that holds `{1}` is not filled twice in a message (fix):** a file name with such a text changed the sentence that holds it; the places of a template are filled in one pass.
+- **17 more tests** of the Rust code, for the above: maps with no width, no height or a single point, heights and radii beyond the limit with `apply` and `stream`, a seeded run of random programs over calm and wild maps (nothing written passes the limit), the mark of a UTF-8 file in the three commands, the seeds of `demo-map` and the places of a template.
+
 - **`stream` refuses a reference point outside the measured area (safety, changes the exit code):** it only ended as inconclusive with 2, after running, and `--out` kept lines whose every height was taken from a guess. It now stops with the distance, in the eight languages, exits with 1 and keeps nothing (`--out` is not written, `--json` prints no report), as `apply` does, unless the new option `--allow-reference-outside` is given; with it the run goes on and is still inconclusive.
 - **8 more tests** of the Rust code, for the above: the edge and the corners, a hair beyond, huge and not-a-number references, the refusal before a stop of the stream, the eight languages and a seeded run that compares `stream` and `apply` on 60 reference points.
 

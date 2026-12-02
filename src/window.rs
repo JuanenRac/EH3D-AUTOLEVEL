@@ -231,7 +231,12 @@ pub fn read_limited(path: &Path, limit: u64) -> Result<String, String> {
     if bytes.len() as u64 > limit {
         return Err(format!("{shown}: the file is larger than {limit} bytes"));
     }
-    String::from_utf8(bytes).map_err(|_| format!("{shown}: the file is not text"))
+    let text = String::from_utf8(bytes).map_err(|_| format!("{shown}: the file is not text"))?;
+    // the mark that some editors of Windows put at the start of a UTF-8 file is not part of the first line (it would make `levelling 1` or `G21` a word nobody wrote)
+    Ok(match text.strip_prefix('\u{feff}') {
+        Some(rest) => rest.to_string(),
+        None => text,
+    })
 }
 
 /// The text of a file, if it is not too big.

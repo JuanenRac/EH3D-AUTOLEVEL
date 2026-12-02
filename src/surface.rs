@@ -20,8 +20,20 @@ fn catmull_rom(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
 pub fn bicubic(map: &HeightMap, x: f64, y: f64) -> Option<f64> {
     let g = &map.grid;
     let (sx, sy) = g.step();
-    let fx = ((x - g.x0) / sx).clamp(0.0, (g.cols - 1) as f64);
-    let fy = ((y - g.y0) / sy).clamp(0.0, (g.rows - 1) as f64);
+    if !(x.is_finite() && y.is_finite()) {
+        return None;
+    }
+    // an area with no width (or no height) has all its points in one column (or row): the way the bilinear height takes it, and not a 0/0 that is not a number
+    let fx = if sx > 0.0 {
+        ((x - g.x0) / sx).clamp(0.0, (g.cols - 1) as f64)
+    } else {
+        0.0
+    };
+    let fy = if sy > 0.0 {
+        ((y - g.y0) / sy).clamp(0.0, (g.rows - 1) as f64)
+    } else {
+        0.0
+    };
     let (c1, r1) = (
         (fx.floor() as usize).min(g.cols - 2),
         (fy.floor() as usize).min(g.rows - 2),

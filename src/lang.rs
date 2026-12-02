@@ -78,10 +78,31 @@ impl Lang {
 
 /// Puts the values in the places `{0}`, `{1}`... of a text.
 pub fn fill(template: &str, values: &[&str]) -> String {
-    let mut out = template.to_string();
-    for (k, v) in values.iter().enumerate() {
-        out = out.replace(&format!("{{{k}}}"), v);
+    // one pass over the template: a value that holds `{1}` (a file name can) is never filled again
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(at) = rest.find('{') {
+        let (before, from) = rest.split_at(at);
+        out.push_str(before);
+        let place = from
+            .strip_prefix('{')
+            .and_then(|r| r.split_once('}'))
+            .map(|(digits, _)| digits)
+            .filter(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|digits| digits.parse::<usize>().ok().map(|k| (k, digits.len() + 2)))
+            .and_then(|(k, len)| values.get(k).map(|v| (*v, len)));
+        match place {
+            Some((value, len)) => {
+                out.push_str(value);
+                rest = &from[len..];
+            }
+            None => {
+                out.push('{');
+                rest = &from[1..];
+            }
+        }
     }
+    out.push_str(rest);
     out
 }
 
