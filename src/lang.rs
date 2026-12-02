@@ -100,6 +100,7 @@ pub enum Msg {
     NoFile,
     Ready,
     VerdictInconclusive,
+    ReferenceOutsideRefused,
     Failed,
     Written,
     SameFile,
@@ -161,7 +162,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 70] = [
+    pub const ALL: [Msg; 71] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -174,6 +175,7 @@ impl Msg {
         Msg::NoFile,
         Msg::Ready,
         Msg::VerdictInconclusive,
+        Msg::ReferenceOutsideRefused,
         Msg::Failed,
         Msg::Written,
         Msg::SameFile,
@@ -346,6 +348,16 @@ impl Msg {
                 "判定できません：ジョブの一部を確認できなかったため、合格ではありません",
                 "无法定论：作业的一部分未能验证，因此不能算通过",
                 "Inconclusivo: uma parte do trabalho não pôde ser verificada, por isso isto não é uma aprovação",
+            ],
+            Msg::ReferenceOutsideRefused => [
+                "The reference point lies {0} mm outside the measured area, so every height would be taken from a guess and nothing is written; --allow-reference-outside writes it anyway",
+                "El punto de referencia queda a {0} mm fuera del área medida, así que todas las alturas saldrían de una suposición y no se escribe nada; --allow-reference-outside lo escribe de todos modos",
+                "Der Bezugspunkt liegt {0} mm außerhalb der vermessenen Fläche, alle Höhen wären also geraten, und es wird nichts geschrieben; --allow-reference-outside schreibt trotzdem",
+                "Le point de référence est à {0} mm hors de la zone mesurée, toutes les hauteurs viendraient donc d'une supposition et rien n'est écrit ; --allow-reference-outside l'écrit quand même",
+                "Il punto di riferimento è a {0} mm fuori dall'area misurata, quindi ogni altezza verrebbe da una supposizione e non si scrive nulla; --allow-reference-outside scrive comunque",
+                "基準点が測定範囲の {0} mm 外にあり、すべての高さが推測になるため何も書き出しません。--allow-reference-outside でそれでも書き出します",
+                "参考点位于测量区域外 {0} mm，所有高度都将来自猜测，因此不写入任何内容；--allow-reference-outside 可强制写入",
+                "O ponto de referência fica a {0} mm fora da área medida, por isso todas as alturas viriam de um palpite e nada é escrito; --allow-reference-outside escreve na mesma",
             ],
             Msg::Ready => [
                 "Ready",

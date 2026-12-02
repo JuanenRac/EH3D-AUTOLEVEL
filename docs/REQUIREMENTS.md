@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because nothing of this program has run on a real machine.
 
-The register has 58 requirements: 50 implemented, 6 prototype, 2 planned and 0 validated. By progress: 50 done, 6 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 59 requirements: 51 implemented, 6 prototype, 2 planned and 0 validated. By progress: 51 done, 6 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -117,3 +117,4 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 |---|---|---|---|---|---|---|
 | ALVL-057 | A comment with a character GRBL obeys at once stops the stream, and a corrected program says which line has it. | implemented | done | host-test | `more::a_comment_grbl_would_obey_is_warned_about_and_stops_the_stream` | The text of M117 and M118 is not looked at; no controller was used. |
 | ALVL-058 | A program that EH3D-ISOCAM already wrote along a height map is not levelled a second time, with the same zero of the correction. | implemented | done | host-test | `zero::a_program_that_isocam_made_follow_a_map_is_not_corrected_again` | Told by the comment that ISOCAM writes; a program that lost it is not recognised. |
+| ALVL-059 | `apply` writes nothing when the reference point lies outside the measured area, unless `--allow-reference-outside` is given; a dry run only warns. | implemented | done | host-test | `dry_run::a_reference_point_outside_the_area_stops_the_write` | Tried on simulated maps only; no table has been probed. |

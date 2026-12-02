@@ -26,6 +26,54 @@ fn files(tag: &str) -> (String, String, String) {
 }
 
 #[test]
+fn a_reference_point_outside_the_area_stops_the_write() {
+    let (map, prog, out) = files("refout-stop");
+    let _ = std::fs::remove_file(&out);
+    let (ok, _, e) = run(&["apply", &map, &prog, &out, "--ref", "500,500"]);
+    assert!(!ok, "{e}");
+    assert!(e.contains("--allow-reference-outside"), "{e}");
+    assert!(!Path::new(&out).exists(), "nothing is written");
+}
+
+#[test]
+fn the_flag_writes_a_reference_point_outside_the_area_and_the_warning_stays() {
+    let (map, prog, out) = files("refout-allow");
+    let _ = std::fs::remove_file(&out);
+    let (ok, _, e) = run(&[
+        "apply",
+        &map,
+        &prog,
+        &out,
+        "--ref",
+        "500,500",
+        "--allow-reference-outside",
+    ]);
+    assert!(ok, "{e}");
+    assert!(e.contains("warning"), "{e}");
+    assert!(Path::new(&out).exists());
+}
+
+#[test]
+fn a_reference_point_inside_the_area_needs_no_flag() {
+    let (map, prog, out) = files("refout-inside");
+    let _ = std::fs::remove_file(&out);
+    let (ok, _, e) = run(&["apply", &map, &prog, &out, "--ref", "50,50"]);
+    assert!(ok, "{e}");
+    assert!(Path::new(&out).exists());
+}
+
+#[test]
+fn a_dry_run_with_the_reference_outside_only_warns_and_writes_nothing() {
+    let (map, prog, out) = files("refout-dry");
+    let _ = std::fs::remove_file(&out);
+    let (ok, o, e) = run(&["apply", &map, &prog, "--ref", "500,500", "--dry-run"]);
+    assert!(ok, "{e}");
+    assert!(o.contains("dry run"), "{o}");
+    assert!(e.contains("warning"), "{e}");
+    assert!(!Path::new(&out).exists());
+}
+
+#[test]
 fn a_dry_run_counts_the_same_and_writes_nothing() {
     let (map, prog, out) = files("count");
     let _ = std::fs::remove_file(&out);
