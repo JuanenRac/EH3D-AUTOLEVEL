@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.7] - A stream is refused when its reference point is outside the map, corrected coordinates are limited, and files with a byte order mark are read
+
 - **A map probed along one line works with `--bicubic` (fix):** a map whose area has no width (or no height) gave the bicubic method a 0/0, so every point on that line had "no height" and the program was refused (and the points beside it read another column than the bilinear method does). The bicubic height now takes such an area as the bilinear one does, and a point that is not a number has none.
 - **A corrected coordinate beyond 1000000 mm is refused (fix, changes what is written):** a map with absurd heights (or an arc of a huge radius) wrote Z, X or Y with hundreds of digits, or as `inf`; the program is now refused with the number of the line, and `stream` stops on it, as it does for a target beyond the limit.
 - **A file that starts with the UTF-8 mark of Windows is read (fix):** a map or a program saved by an editor that puts the mark first was refused (`levelling 1` or `G21` were not what the first line said); the mark is left out, for the settings file of the server link too, which now also has the size limit of every other file.
