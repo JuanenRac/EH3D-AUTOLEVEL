@@ -63,14 +63,50 @@ fn a_reference_point_inside_the_area_needs_no_flag() {
 }
 
 #[test]
-fn a_dry_run_with_the_reference_outside_only_warns_and_writes_nothing() {
+fn a_dry_run_with_the_reference_outside_fails_like_the_write() {
     let (map, prog, out) = files("refout-dry");
     let _ = std::fs::remove_file(&out);
     let (ok, o, e) = run(&["apply", &map, &prog, "--ref", "500,500", "--dry-run"]);
+    assert!(!ok, "{o}{e}");
+    assert!(e.contains("--allow-reference-outside"), "{e}");
+    assert!(!o.contains("dry run"), "it does not report a pass: {o}");
+    assert!(!Path::new(&out).exists());
+}
+
+#[test]
+fn a_dry_run_with_the_reference_outside_and_the_flag_only_warns_and_writes_nothing() {
+    let (map, prog, out) = files("refout-dry-allow");
+    let _ = std::fs::remove_file(&out);
+    let (ok, o, e) = run(&[
+        "apply",
+        &map,
+        &prog,
+        "--ref",
+        "500,500",
+        "--dry-run",
+        "--allow-reference-outside",
+    ]);
     assert!(ok, "{e}");
     assert!(o.contains("dry run"), "{o}");
     assert!(e.contains("warning"), "{e}");
     assert!(!Path::new(&out).exists());
+}
+
+#[test]
+fn a_json_dry_run_with_the_reference_outside_fails_without_the_flag() {
+    let (map, prog, _) = files("refout-dry-json");
+    let (ok, o, e) = run(&[
+        "apply",
+        &map,
+        &prog,
+        "--ref",
+        "500,500",
+        "--dry-run",
+        "--json",
+    ]);
+    assert!(!ok, "{o}{e}");
+    assert!(o.is_empty(), "no report is printed: {o}");
+    assert!(e.contains("--allow-reference-outside"), "{e}");
 }
 
 #[test]

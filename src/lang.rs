@@ -159,10 +159,12 @@ pub enum Msg {
     CursorTable,
     SimulatedName,
     BadFile,
+    ReferenceOutsideBlocked,
+    AllowReferenceOutside,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 71] = [
+    pub const ALL: [Msg; 73] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -234,6 +236,8 @@ impl Msg {
         Msg::CursorTable,
         Msg::SimulatedName,
         Msg::BadFile,
+        Msg::ReferenceOutsideBlocked,
+        Msg::AllowReferenceOutside,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -948,6 +952,26 @@ impl Msg {
                 "{0}: この種類の有効なファイルではありません",
                 "{0}：不是此类有效文件",
                 "{0}: não é um ficheiro válido deste tipo",
+            ],
+            Msg::ReferenceOutsideBlocked => [
+                "The reference point lies {0} mm outside the measured area, so every height would be taken from a guess and nothing is written; tick the box to write anyway",
+                "El punto de referencia queda a {0} mm fuera del área medida, así que todas las alturas saldrían de una suposición y no se escribe nada; marque la casilla para escribir de todos modos",
+                "Der Bezugspunkt liegt {0} mm außerhalb der vermessenen Fläche, alle Höhen wären also geraten, und es wird nichts geschrieben; zum Schreiben trotzdem das Kästchen anhaken",
+                "Le point de référence est à {0} mm hors de la zone mesurée, toutes les hauteurs viendraient donc d'une supposition et rien n'est écrit ; cochez la case pour écrire quand même",
+                "Il punto di riferimento è a {0} mm fuori dall'area misurata, quindi ogni altezza verrebbe da una supposizione e non si scrive nulla; spunta la casella per scrivere comunque",
+                "基準点が測定範囲の {0} mm 外にあり、すべての高さが推測になるため何も書き出しません。それでも書き出すにはチェックを入れてください",
+                "参考点位于测量区域外 {0} mm，所有高度都将来自猜测，因此不写入任何内容；勾选此框可强制写入",
+                "O ponto de referência fica a {0} mm fora da área medida, por isso todas as alturas viriam de um palpite e nada é escrito; assinale a caixa para escrever na mesma",
+            ],
+            Msg::AllowReferenceOutside => [
+                "Write even if the reference point is outside the map",
+                "Escribir aunque el punto de referencia esté fuera del mapa",
+                "Auch schreiben, wenn der Bezugspunkt außerhalb der Karte liegt",
+                "Écrire même si le point de référence est hors de la carte",
+                "Scrivi anche se il punto di riferimento è fuori dalla mappa",
+                "基準点がマップの外でも書き出す",
+                "即使参考点在地图之外也写入",
+                "Escrever mesmo que o ponto de referência esteja fora do mapa",
             ],
         }
     }

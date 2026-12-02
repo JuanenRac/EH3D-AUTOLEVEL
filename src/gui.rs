@@ -116,6 +116,10 @@ impl App {
                 {
                     self.ask(Job::ExportProgram);
                 }
+                ui.checkbox(
+                    &mut self.win.allow_reference_outside,
+                    Msg::AllowReferenceOutside.tr(lang),
+                );
                 if ui
                     .add_enabled(
                         self.win.map.is_some(),
