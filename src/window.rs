@@ -345,6 +345,8 @@ pub enum Status {
     NeedMap,
     BadValue(Msg),
     SameFile(String),
+    /// The reference point lies this many mm outside the measured area: every height would be a guess, and nothing is written unless the box allows it.
+    ReferenceOutside(f64),
     Failed(String),
 }
 
@@ -356,6 +358,7 @@ impl Status {
                 | Status::NeedMap
                 | Status::BadValue(_)
                 | Status::SameFile(_)
+                | Status::ReferenceOutside(_)
                 | Status::Failed(_)
         )
     }
@@ -405,6 +408,10 @@ impl Status {
             Status::NeedMap => Msg::NeedMap.tr(lang).to_string(),
             Status::BadValue(label) => fill(Msg::BadValue.tr(lang), &[label.tr(lang)]),
             Status::SameFile(name) => fill(Msg::SameFile.tr(lang), &[name]),
+            Status::ReferenceOutside(mm) => fill(
+                Msg::ReferenceOutsideBlocked.tr(lang),
+                &[format!("{mm:.2}").as_str()],
+            ),
             Status::Failed(e) => fill(Msg::Failed.tr(lang), &[e]),
         }
     }
@@ -439,6 +446,8 @@ pub struct Window {
     pub show_map: bool,
     pub show_original: bool,
     pub show_corrected: bool,
+    /// The box "write anyway" for a reference point outside the measured area.
+    pub allow_reference_outside: bool,
 }
 
 impl Window {
@@ -460,6 +469,7 @@ impl Window {
             show_map: true,
             show_original: true,
             show_corrected: true,
+            allow_reference_outside: false,
         }
     }
 
@@ -761,6 +771,12 @@ impl Window {
             .is_some_and(|p| same_file(&p.path, path));
         if over_the_program || file.path.as_deref().is_some_and(|m| same_file(m, path)) {
             self.status = Status::SameFile(path.display().to_string());
+            return false;
+        }
+        // a reference point outside the measured area means that every height is taken from a guess: nothing is written unless the box allows it
+        let outside = done.report.reference_outside_mm;
+        if outside > 0.0 && !self.allow_reference_outside {
+            self.status = Status::ReferenceOutside(outside);
             return false;
         }
         let source = self
@@ -1299,6 +1315,50 @@ mod tests {
         assert!(Status::BadValue(Msg::Segment)
             .text(Lang::De)
             .contains("Längstes Stück"));
+    }
+
+    #[test]
+    fn a_reference_point_outside_the_map_stops_the_export_unless_the_box_is_ticked() {
+        let (s, mut w) = ready("refout-window");
+        set(&mut w, Key::RefX, "500");
+        set(&mut w, Key::RefY, "500");
+        let out = s.0.join("outside.nc");
+        assert!(!w.export_program(&out));
+        assert!(
+            matches!(w.status, Status::ReferenceOutside(mm) if mm > 0.0),
+            "{:?}",
+            w.status
+        );
+        assert!(w.status.is_problem());
+        assert!(!out.exists(), "nothing is written");
+        w.allow_reference_outside = true;
+        assert!(w.export_program(&out), "{:?}", w.status);
+        assert!(out.exists());
+    }
+
+    #[test]
+    fn a_reference_point_inside_the_map_needs_no_box() {
+        let (s, mut w) = ready("refin-window");
+        set(&mut w, Key::RefX, "50");
+        set(&mut w, Key::RefY, "50");
+        let out = s.0.join("inside.nc");
+        assert!(!w.allow_reference_outside);
+        assert!(w.export_program(&out), "{:?}", w.status);
+    }
+
+    #[test]
+    fn the_refusal_of_the_window_names_the_distance_in_the_eight_languages() {
+        let mut seen = Vec::new();
+        for lang in Lang::ALL {
+            let text = Status::ReferenceOutside(12.345).text(lang);
+            assert!(text.contains("12.35") || text.contains("12.34"), "{text}");
+            assert!(!text.contains("{0}") && !text.contains("--allow"), "{text}");
+            assert!(!Msg::AllowReferenceOutside.tr(lang).is_empty());
+            seen.push(text);
+        }
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), 8, "every language has its own text");
     }
 
     #[test]

@@ -7,8 +7,8 @@ All notable changes to this project are documented here.
 - **A stream that could not verify part of the job is not a pass (fix, changes exit codes):** `stream` ended with 0 with a program that has no move, and with a reference point outside the measured area, where every height is taken from a place nobody measured (and without saying it). It now says that the result is inconclusive and ends with 2; `--json` carries `not_checked`. New setting `inconclusive-exit-zero` (no) gives the exit code 0 back.
 - **1 more test** of the Rust code, for the above.
 
-- **`apply` does not write a program whose reference point is outside the measured area (safety, changes what is written):** it only warned, and every height of such a program is taken from a guess. It now stops with the distance, in the eight languages, unless the new option `--allow-reference-outside` is given; `--dry-run` still only warns. The window does not apply this check yet.
-- **4 more tests** of the Rust code, for the above.
+- **`apply` does not write a program whose reference point is outside the measured area (safety, changes what is written):** it only warned, and every height of such a program is taken from a guess. It now stops with the distance, in the eight languages, unless the new option `--allow-reference-outside` is given; `--dry-run` fails in the same way (exit code 1, nothing is reported as done) unless the option is given, and the window writes only when its box to write anyway is ticked.
+- **9 more tests** of the Rust code, for the above.
 
 - **A program that already follows a height map is not levelled again:** EH3D-ISOCAM can write its programs along a height map, and levelling such a program a second time doubled the correction of Z. `apply`, the window and `stream` now refuse it with the number of the line. The setting `isocam-levelled = accept` takes it all the same (the default is `refuse`). The zero of the correction is the same in both programs and a test with the same map says so.
 - **3 more tests** of the Rust code, for the above.

@@ -34,7 +34,7 @@ const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the 
 
 --to-server (apply, info --json and demo-map) keeps the corrected program, the JSON of info or the map on the EH3D server as an artifact, with the values of the run; it needs --config FILE with server_address and server_token and is refused before any work when they are missing (and with --dry-run, which writes nothing).
 --dry-run corrects and counts but writes nothing (OUT.nc may then be left out).
-apply refuses to write when the reference point (--ref) lies outside the measured area, because every height is then taken from a guess; --allow-reference-outside writes it anyway, with the warning. A dry run only warns.
+apply refuses to write when the reference point (--ref) lies outside the measured area, because every height is then taken from a guess; --allow-reference-outside writes it anyway, with the warning. A dry run fails in the same way unless the option is given.
 The output of apply and of stream --out is never the program or the map that are read. A `$` command of GRBL passes through only when it asks ($, $$, $#, $G, $I, $N): a jog ($J=), the homing ($H) and every other one are refused with their line.
 --spike MM (0.1 by default, 0 to 10; 0 gives no check) shows, on the error output, a point of the map that reads more than MM above or below what its neighbours give (a probe that slipped, a chip under the tip): the program is written all the same. The key of the file is `spike-mm`. info lists the same points. --json prints the result of apply or of info as one JSON object, for other programs, instead of the sentence.
 --noise MM and --seed N of demo-map add to every point of the simulated table a reading error of up to MM (0 to 1; the same seed gives the same map) and --bad COL,ROW,MM adds MM to one point (COL and ROW from 1): a map to try the check of doubtful readings on.
@@ -381,6 +381,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let map = load_map(&args[0])?;
             let text = read_text(&args[1])?;
             let (out, r) = correct(&text, &map, &opts)?;
+            // a reference point outside the measured area means that every height is taken from a guess: nothing is written, and a dry run does not pass, unless it is asked for
+            if r.reference_outside_mm > 0.0 && !allow_reference_outside {
+                return Err(fill(
+                    Msg::ReferenceOutsideRefused.tr(Lang::from_env()),
+                    &[format!("{:.2}", r.reference_outside_mm).as_str()],
+                ));
+            }
             let doubtful = spikes(&map, spike);
             for s in &doubtful {
                 eprintln!("warning: {}", spike_text(s));
@@ -415,13 +422,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                     eprintln!("warning: {w}");
                 }
                 return Ok(());
-            }
-            // a reference point outside the measured area means that every height is taken from a guess: nothing is written unless it is asked for
-            if r.reference_outside_mm > 0.0 && !allow_reference_outside {
-                return Err(fill(
-                    Msg::ReferenceOutsideRefused.tr(Lang::from_env()),
-                    &[format!("{:.2}", r.reference_outside_mm).as_str()],
-                ));
             }
             // written beside and renamed, so that the output is never left half written
             let corrected = mark_with_header(
