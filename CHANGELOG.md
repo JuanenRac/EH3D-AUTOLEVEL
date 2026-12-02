@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.6] - A reference outside the map is refused in the window and in the dry run
+
 - **A stream that could not verify part of the job is not a pass (fix, changes exit codes):** `stream` ended with 0 with a program that has no move, and with a reference point outside the measured area, where every height is taken from a place nobody measured (and without saying it). It now says that the result is inconclusive and ends with 2; `--json` carries `not_checked`. New setting `inconclusive-exit-zero` (no) gives the exit code 0 back.
 - **1 more test** of the Rust code, for the above.
 
