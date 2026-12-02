@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **`stream` refuses a reference point outside the measured area (safety, changes the exit code):** it only ended as inconclusive with 2, after running, and `--out` kept lines whose every height was taken from a guess. It now stops with the distance, in the eight languages, exits with 1 and keeps nothing (`--out` is not written, `--json` prints no report), as `apply` does, unless the new option `--allow-reference-outside` is given; with it the run goes on and is still inconclusive.
+- **8 more tests** of the Rust code, for the above: the edge and the corners, a hair beyond, huge and not-a-number references, the refusal before a stop of the stream, the eight languages and a seeded run that compares `stream` and `apply` on 60 reference points.
+
 ## [0.1.6] - A reference outside the map is refused in the window and in the dry run
 
 - **A stream that could not verify part of the job is not a pass (fix, changes exit codes):** `stream` ended with 0 with a program that has no move, and with a reference point outside the measured area, where every height is taken from a place nobody measured (and without saying it). It now says that the result is inconclusive and ends with 2; `--json` carries `not_checked`. New setting `inconclusive-exit-zero` (no) gives the exit code 0 back.
