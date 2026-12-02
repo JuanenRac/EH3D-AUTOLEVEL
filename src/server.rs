@@ -37,7 +37,9 @@ pub fn settings_from_text(text: &str) -> Result<Settings, String> {
 
 /// The settings of the link in a settings file.
 pub fn settings_from_file(path: &str) -> Result<Settings, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    // read as every other file is (a size limit, and the mark of a UTF-8 file of Windows left out)
+    let text =
+        crate::window::read_limited(std::path::Path::new(path), crate::window::MAX_FILE_BYTES)?;
     settings_from_text(&text).map_err(|e| format!("{path}: {e}"))
 }
 

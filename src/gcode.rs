@@ -469,6 +469,18 @@ fn refuse_hidden_commands(line: &str, n: usize) -> Result<(), String> {
     }
 }
 
+/// The coordinate that is written, when it is a number within the limit that the coordinates of the program have (the correction of a map with huge heights, or an arc of a huge radius, can
+/// take a piece out of them: it would be written with hundreds of digits, or as `inf`).
+fn within_limit(n: usize, axis: char, v: f64) -> Result<f64, String> {
+    if v.abs() <= MAX_COORDINATE {
+        Ok(v)
+    } else {
+        Err(format!(
+            "line {n}: the corrected {axis} would be {v:e}, beyond {MAX_COORDINATE} mm (the heights of the map or the radius of the arc are not credible)"
+        ))
+    }
+}
+
 fn fmt(v: f64) -> String {
     let s = format!("{v:.4}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
@@ -980,8 +992,9 @@ impl<'a> Leveller<'a> {
                 let a_shift = a_shift_of(a_from.map_or(rot[0], |(_, to)| to));
                 let b_shift = b_shift_of(b_from.map_or(rot[1], |(_, to)| to));
                 let shift = self.at(target.0, target.1, n)? - self.zero + a_shift + b_shift;
+                let z_out = within_limit(n, 'Z', target.2 + shift)?;
                 self.track(shift, a_shift, b_shift);
-                line.push(format!("Z{}", coord(target.2 + shift, d)));
+                line.push(format!("Z{}", coord(z_out, d)));
                 self.report.moves += 1;
             }
             line.extend(others);
@@ -1038,14 +1051,13 @@ impl<'a> Leveller<'a> {
                     None => rot[1],
                 };
                 let b_shift = b_shift_of(b_here);
+                // an arc of a huge radius may leave the limits that the end of a move may not pass
+                within_limit(n, 'X', x)?;
+                within_limit(n, 'Y', y)?;
                 let shift = self.at(x, y, n)? - self.zero + a_shift + b_shift;
+                let z_out = within_limit(n, 'Z', z + shift)?;
                 self.track(shift, a_shift, b_shift);
-                let mut line = format!(
-                    "G1 X{} Y{} Z{}",
-                    coord(x, d),
-                    coord(y, d),
-                    coord(z + shift, d)
-                );
+                let mut line = format!("G1 X{} Y{} Z{}", coord(x, d), coord(y, d), coord(z_out, d));
                 if pieces > 1 {
                     for &(c, from, to) in &rotary {
                         // the last piece ends exactly where the move says

@@ -86,6 +86,10 @@ fn reading_error(state: &mut u64, amplitude: f64) -> f64 {
     if amplitude == 0.0 {
         return 0.0;
     }
+    // a generator that starts at 0 stays at 0 (the same reading error, the whole amplitude down, for every point): the seed that works out to 0 starts at the other one
+    if *state == 0 {
+        *state = 0x9E37_79B9_7F4A_7C15;
+    }
     *state ^= *state << 13;
     *state ^= *state >> 7;
     *state ^= *state << 17;
