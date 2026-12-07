@@ -150,6 +150,10 @@ pub struct Report {
     /// The smallest and the largest correction of Z that was applied.
     pub shift_min: f64,
     pub shift_max: f64,
+    /// The smallest and the largest part of that correction that comes from the height map alone (without the turn of the axes A and B): what a wrong reading of the map
+    /// would change.
+    pub table_shift_min: f64,
+    pub table_shift_max: f64,
     /// How many written moves got a correction of Z from the turn of the axis A (0 when the compensation is off or A stayed at 0).
     pub a_corrected: usize,
     /// The largest correction of Z that the axis A gave, with its sign (0 when none).
@@ -664,6 +668,8 @@ impl<'a> Leveller<'a> {
             report: Report {
                 shift_min: f64::INFINITY,
                 shift_max: f64::NEG_INFINITY,
+                table_shift_min: f64::INFINITY,
+                table_shift_max: f64::NEG_INFINITY,
                 ..Report::default()
             },
             outside: (0, 0.0, 0.0),
@@ -725,6 +731,8 @@ impl<'a> Leveller<'a> {
         if report.moves == 0 {
             report.shift_min = 0.0;
             report.shift_max = 0.0;
+            report.table_shift_min = 0.0;
+            report.table_shift_max = 0.0;
         }
         report.outside_points = self.outside.0;
         report.outside_max_mm = self.outside.1;
@@ -1118,6 +1126,9 @@ impl<'a> Leveller<'a> {
         let report = &mut self.report;
         report.shift_min = report.shift_min.min(shift);
         report.shift_max = report.shift_max.max(shift);
+        let table = shift - a_shift - b_shift;
+        report.table_shift_min = report.table_shift_min.min(table);
+        report.table_shift_max = report.table_shift_max.max(table);
         if a_shift != 0.0 {
             report.a_corrected += 1;
             if a_shift.abs() > report.a_shift_max.abs() {

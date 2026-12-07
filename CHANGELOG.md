@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **`apply` writes nothing with a doubtful reading in the map (safety, changes what is written):** a probe that slipped, millimetres off, only gave a warning and the levelled program drove the tool into the board. `apply` (and its dry run, and the window) now writes nothing while the map has doubtful readings, unless the new option `--accept-doubtful` (key `doubtful-readings = accept`, a box in the window) is given.
+- **Limits of the correction in `apply` (safety, changes what is written):** new keys `apply-max-shift-mm` (2 mm by default, 0 for no limit; `--max-shift MM`) and `apply-min-z-mm` (-10 mm by default; `--min-z MM`). A program whose correction of the map passes the first either way, or whose corrected Z goes below the second, is not written and the dry run fails, with the reason in the eight languages. The turn of the axes A and B does not count against the limit of the map.
+- **A bad corner of the map is told (fix):** a corner has no pair of neighbours, so a corner that read millimetres off was never listed, and the good points beside it were listed instead. A corner is now judged by the two points in line beside it along X and along Y, and only the bad point is listed.
+- **More tests** of the Rust code, for the above: a probe that slipped in the middle and in each corner, the order of the checks, the keys and their ranges, the command line with every limit, the eight languages and the turn of the rotary axes.
+
 ## [0.1.7] - A stream is refused when its reference point is outside the map, corrected coordinates are limited, and files with a byte order mark are read
 
 - **A map probed along one line works with `--bicubic` (fix):** a map whose area has no width (or no height) gave the bicubic method a 0/0, so every point on that line had "no height" and the program was refused (and the points beside it read another column than the bilinear method does). The bicubic height now takes such an area as the bilinear one does, and a point that is not a number has none.

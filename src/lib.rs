@@ -4,6 +4,7 @@
 //! The height map itself (the grid, the probe readings and the bilinear surface) lives in `eh3d-levelling`, in EH3D-COMMON. This crate adds the bicubic surface and the
 //! program that rewrites a G-code file so that the tool follows the table.
 
+pub mod apply_limits;
 pub mod arcs;
 pub mod browse;
 pub mod config;

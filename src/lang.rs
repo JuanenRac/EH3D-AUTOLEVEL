@@ -122,6 +122,10 @@ pub enum Msg {
     Ready,
     VerdictInconclusive,
     ReferenceOutsideRefused,
+    ApplyShiftRefused,
+    ApplyTooDeepRefused,
+    ApplyDoubtfulRefused,
+    AcceptDoubtful,
     Failed,
     Written,
     SameFile,
@@ -185,7 +189,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 73] = [
+    pub const ALL: [Msg; 77] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -199,6 +203,10 @@ impl Msg {
         Msg::Ready,
         Msg::VerdictInconclusive,
         Msg::ReferenceOutsideRefused,
+        Msg::ApplyShiftRefused,
+        Msg::ApplyTooDeepRefused,
+        Msg::ApplyDoubtfulRefused,
+        Msg::AcceptDoubtful,
         Msg::Failed,
         Msg::Written,
         Msg::SameFile,
@@ -383,6 +391,36 @@ impl Msg {
                 "基準点が測定範囲の {0} mm 外にあり、すべての高さが推測になるため何も書き出しません。--allow-reference-outside でそれでも書き出します",
                 "参考点位于测量区域外 {0} mm，所有高度都将来自猜测，因此不写入任何内容；--allow-reference-outside 可强制写入",
                 "O ponto de referência fica a {0} mm fora da área medida, por isso todas as alturas viriam de um palpite e nada é escrito; --allow-reference-outside escreve na mesma",
+            ],
+            Msg::ApplyShiftRefused => [
+                "The correction of Z reaches {0} mm, beyond the limit of {1} mm (apply-max-shift-mm): a reading of the map is probably wrong, so nothing is written; probe again or raise the limit with --max-shift",
+                "La corrección de Z llega a {0} mm, más allá del límite de {1} mm (apply-max-shift-mm): probablemente una lectura del mapa está mal, así que no se escribe nada; vuelve a palpar o sube el límite con --max-shift",
+                "Die Z-Korrektur erreicht {0} mm, über der Grenze von {1} mm (apply-max-shift-mm): wahrscheinlich ist ein Messwert der Karte falsch, daher wird nichts geschrieben; erneut antasten oder die Grenze mit --max-shift anheben",
+                "La correction de Z atteint {0} mm, au-delà de la limite de {1} mm (apply-max-shift-mm) : une mesure de la carte est probablement fausse, donc rien n'est écrit ; palpez à nouveau ou relevez la limite avec --max-shift",
+                "La correzione di Z arriva a {0} mm, oltre il limite di {1} mm (apply-max-shift-mm): probabilmente una lettura della mappa è errata, quindi non si scrive nulla; tasta di nuovo o alza il limite con --max-shift",
+                "Z の補正が {0} mm に達し、上限 {1} mm (apply-max-shift-mm) を超えています。マップの測定値が誤っている可能性が高いため何も書き出しません。再測定するか --max-shift で上限を上げてください",
+                "Z 校正达到 {0} mm，超过 {1} mm 的上限 (apply-max-shift-mm)：地图中的某个读数可能有误，因此不写入任何内容；请重新探测或用 --max-shift 提高上限",
+                "A correção de Z chega a {0} mm, além do limite de {1} mm (apply-max-shift-mm): provavelmente uma leitura do mapa está errada, por isso nada é escrito; volte a apalpar ou suba o limite com --max-shift",
+            ],
+            Msg::ApplyTooDeepRefused => [
+                "Line {0} of the levelled program goes down to Z{1}, below the deepest Z allowed of {2} mm (apply-min-z-mm), so nothing is written; check the map or lower the limit with --min-z",
+                "La línea {0} del programa nivelado baja hasta Z{1}, por debajo de la Z más honda permitida de {2} mm (apply-min-z-mm), así que no se escribe nada; revisa el mapa o baja el límite con --min-z",
+                "Zeile {0} des nivellierten Programms geht bis Z{1}, unter das erlaubte tiefste Z von {2} mm (apply-min-z-mm), daher wird nichts geschrieben; die Karte prüfen oder die Grenze mit --min-z senken",
+                "La ligne {0} du programme nivelé descend jusqu'à Z{1}, sous le Z le plus bas permis de {2} mm (apply-min-z-mm), donc rien n'est écrit ; vérifiez la carte ou abaissez la limite avec --min-z",
+                "La riga {0} del programma livellato scende fino a Z{1}, sotto la Z più bassa consentita di {2} mm (apply-min-z-mm), quindi non si scrive nulla; controlla la mappa o abbassa il limite con --min-z",
+                "レベリング後のプログラムの {0} 行目が Z{1} まで下がり、許容される最も深い Z {2} mm (apply-min-z-mm) を下回るため何も書き出しません。マップを確認するか --min-z で限度を下げてください",
+                "调平后程序的第 {0} 行下降到 Z{1}，低于允许的最深 Z {2} mm (apply-min-z-mm)，因此不写入任何内容；请检查地图或用 --min-z 降低限值",
+                "A linha {0} do programa nivelado desce até Z{1}, abaixo do Z mais fundo permitido de {2} mm (apply-min-z-mm), por isso nada é escrito; verifique o mapa ou baixe o limite com --min-z",
+            ],
+            Msg::ApplyDoubtfulRefused => [
+                "The map has {0} doubtful readings (the first is point {1}, {2} mm off its neighbours), so nothing is written; probe those points again, or write it anyway with --accept-doubtful (doubtful-readings = accept)",
+                "El mapa tiene {0} lecturas dudosas (la primera es el punto {1}, a {2} mm de sus vecinos), así que no se escribe nada; vuelve a palpar esos puntos o escríbelo de todos modos con --accept-doubtful (doubtful-readings = accept)",
+                "Die Karte hat {0} zweifelhafte Messwerte (der erste ist Punkt {1}, {2} mm neben seinen Nachbarn), daher wird nichts geschrieben; diese Punkte erneut antasten oder trotzdem mit --accept-doubtful schreiben (doubtful-readings = accept)",
+                "La carte a {0} mesures douteuses (la première est le point {1}, à {2} mm de ses voisins), donc rien n'est écrit ; palpez à nouveau ces points, ou écrivez quand même avec --accept-doubtful (doubtful-readings = accept)",
+                "La mappa ha {0} letture dubbie (la prima è il punto {1}, a {2} mm dai vicini), quindi non si scrive nulla; tasta di nuovo quei punti o scrivi comunque con --accept-doubtful (doubtful-readings = accept)",
+                "マップに疑わしい測定値が {0} 個あります (最初は点 {1}、周囲から {2} mm ずれています)。何も書き出しません。その点を再測定するか、--accept-doubtful (doubtful-readings = accept) でそれでも書き出してください",
+                "地图有 {0} 个可疑读数（第一个是点 {1}，与相邻点相差 {2} mm），因此不写入任何内容；请重新探测这些点，或用 --accept-doubtful (doubtful-readings = accept) 强制写入",
+                "O mapa tem {0} leituras duvidosas (a primeira é o ponto {1}, a {2} mm dos vizinhos), por isso nada é escrito; volte a apalpar esses pontos ou escreva na mesma com --accept-doubtful (doubtful-readings = accept)",
             ],
             Msg::Ready => [
                 "Ready",
@@ -993,6 +1031,16 @@ impl Msg {
                 "基準点がマップの外でも書き出す",
                 "即使参考点在地图之外也写入",
                 "Escrever mesmo que o ponto de referência esteja fora do mapa",
+            ],
+            Msg::AcceptDoubtful => [
+                "Write even if the map has doubtful readings",
+                "Escribir aunque el mapa tenga lecturas dudosas",
+                "Auch schreiben, wenn die Karte zweifelhafte Messwerte hat",
+                "Écrire même si la carte a des mesures douteuses",
+                "Scrivi anche se la mappa ha letture dubbie",
+                "マップに疑わしい測定値があっても書き出す",
+                "即使地图有可疑读数也写入",
+                "Escrever mesmo que o mapa tenha leituras duvidosas",
             ],
         }
     }

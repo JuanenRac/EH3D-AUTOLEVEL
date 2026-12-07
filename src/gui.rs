@@ -120,6 +120,7 @@ impl App {
                     &mut self.win.allow_reference_outside,
                     Msg::AllowReferenceOutside.tr(lang),
                 );
+                ui.checkbox(&mut self.win.accept_doubtful, Msg::AcceptDoubtful.tr(lang));
                 if ui
                     .add_enabled(
                         self.win.map.is_some(),

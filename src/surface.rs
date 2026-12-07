@@ -85,7 +85,9 @@ impl Spike {
 }
 
 /// The height the neighbours of a point give: along each axis where both neighbours were measured, the mean of the two, and then the mean of those (for a plane, or any
-/// straight slope, it is exactly the height of the point). `None` when no axis has both neighbours measured (a corner, or points that were not measured).
+/// straight slope, it is exactly the height of the point). A corner has no such pair on either axis: there each axis gives the height that the next two points in line
+/// carry on to (`2 * a - b`), which for a plane is exactly the height of the corner too. `None` when no axis gives a height (points that were not measured, or a map too
+/// small to have two points in line beside a corner).
 fn expected_from_neighbours(map: &HeightMap, col: usize, row: usize) -> Option<f64> {
     let g = &map.grid;
     let at = |c: usize, r: usize| map.get(r * g.cols + c);
@@ -100,12 +102,25 @@ fn expected_from_neighbours(map: &HeightMap, col: usize, row: usize) -> Option<f
             sums.push((a + b) / 2.0);
         }
     }
+    let corner = (col == 0 || col + 1 == g.cols) && (row == 0 || row + 1 == g.rows);
+    if corner && g.cols >= 3 && g.rows >= 3 {
+        // the two points in line along X and along Y, nearest first
+        let (c1, c2) = if col == 0 { (1, 2) } else { (col - 1, col - 2) };
+        let (r1, r2) = if row == 0 { (1, 2) } else { (row - 1, row - 2) };
+        if let (Some(a), Some(b)) = (at(c1, row), at(c2, row)) {
+            sums.push(2.0 * a - b);
+        }
+        if let (Some(a), Some(b)) = (at(col, r1), at(col, r2)) {
+            sums.push(2.0 * a - b);
+        }
+    }
     (!sums.is_empty()).then(|| sums.iter().sum::<f64>() / sums.len() as f64)
 }
 
 /// The points that read more than `limit_mm` above or below what their neighbours give, in the order of the grid. A limit of 0 (or one that is not a number) finds none: it
-/// is the way to switch the check off. A corner has no pair of neighbours and is never judged. The neighbours of a bad reading are off from what their own neighbours give too
-/// (by a quarter of it, at most), so only the point that is furthest off of the ones around it is listed.
+/// is the way to switch the check off. A corner is judged by the points in line beside it (see [`expected_from_neighbours`]). The neighbours of a bad reading are off from
+/// what their own neighbours give too, so only the point that is furthest off of the ones its expected height comes from is listed; when two points next to each other are off by the same amount
+/// (a bad edge point and the good corner beside it), the one that lies further from the plane closest to the table is listed.
 pub fn spikes(map: &HeightMap, limit_mm: f64) -> Vec<Spike> {
     if !(limit_mm.is_finite() && limit_mm > 0.0) {
         return Vec::new();
@@ -125,6 +140,19 @@ pub fn spikes(map: &HeightMap, limit_mm: f64) -> Vec<Spike> {
         }
         deviation[row as usize * g.cols + col as usize].map_or(0.0, |d| d.2)
     };
+    // how far each point lies from the plane closest to the table: what settles a tie between two neighbours that are off by the same amount
+    let plane = map.plane();
+    let from_plane = |index: usize| -> f64 {
+        match (plane, map.get(index)) {
+            (Some(p), Some(z)) => {
+                let (x, y) = g.point(index);
+                (z - (p.a * x + p.b * y + p.c)).abs()
+            }
+            _ => 0.0,
+        }
+    };
+    // two deviations closer than this are taken as the same
+    const SAME: f64 = 1e-9;
     let mut out = Vec::new();
     for (index, d) in deviation.iter().enumerate() {
         let Some((z, expected, dev)) = *d else {
@@ -132,11 +160,35 @@ pub fn spikes(map: &HeightMap, limit_mm: f64) -> Vec<Spike> {
         };
         let (col, row) = (index % g.cols, index / g.cols);
         let (c, r) = (col as isize, row as isize);
-        let biggest_around = off(c - 1, r)
-            .max(off(c + 1, r))
-            .max(off(c, r - 1))
-            .max(off(c, r + 1));
-        if dev > limit_mm && dev >= biggest_around {
+        if dev <= limit_mm {
+            continue;
+        }
+        let mine = from_plane(index);
+        let inside = |nc: isize, nr: isize| {
+            nc >= 0 && nr >= 0 && (nc as usize) < g.cols && (nr as usize) < g.rows
+        };
+        // the points its expected height comes from: the four beside it and, for a corner, the second point in line along X and along Y as well
+        let mut around = vec![(c - 1, r), (c + 1, r), (c, r - 1), (c, r + 1)];
+        let corner = (col == 0 || col + 1 == g.cols) && (row == 0 || row + 1 == g.rows);
+        if corner && g.cols >= 3 && g.rows >= 3 {
+            let step_c = if col == 0 { 2 } else { -2 };
+            let step_r = if row == 0 { 2 } else { -2 };
+            around.push((c + step_c, r));
+            around.push((c, r + step_r));
+        }
+        let beaten = around
+            .into_iter()
+            .filter(|&(nc, nr)| inside(nc, nr))
+            .any(|(nc, nr)| {
+                let other = off(nc, nr);
+                if other > dev + SAME {
+                    return true;
+                }
+                // a tie: the neighbour that lies further from the plane is the bad one
+                (other - dev).abs() <= SAME
+                    && from_plane(nr as usize * g.cols + nc as usize) > mine + SAME
+            });
+        if !beaten {
             let (x, y) = g.point(index);
             out.push(Spike {
                 index,

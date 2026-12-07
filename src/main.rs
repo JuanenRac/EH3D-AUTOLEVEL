@@ -5,6 +5,7 @@
 mod cli_args;
 
 use cli_args::{finish, flag, num, switch};
+use eh3d_autolevel::apply_limits::{self, ApplyLimits, Doubtful};
 use eh3d_autolevel::config;
 use eh3d_autolevel::gcode::{
     a_axis_notice, b_axis_notice, correct, mark_with_header, outside_warning, realtime_warning,
@@ -23,7 +24,7 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the height map of the table
 
-  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
+  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
   eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
   eh3d-autolevel config                            every setting with its default, as a file
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
@@ -36,7 +37,8 @@ const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the 
 --dry-run corrects and counts but writes nothing (OUT.nc may then be left out).
 apply refuses to write when the reference point (--ref) lies outside the measured area, because every height is then taken from a guess; --allow-reference-outside writes it anyway, with the warning. A dry run fails in the same way unless the option is given.
 The output of apply and of stream --out is never the program or the map that are read. A `$` command of GRBL passes through only when it asks ($, $$, $#, $G, $I, $N): a jog ($J=), the homing ($H) and every other one are refused with their line.
---spike MM (0.1 by default, 0 to 10; 0 gives no check) shows, on the error output, a point of the map that reads more than MM above or below what its neighbours give (a probe that slipped, a chip under the tip): the program is written all the same. The key of the file is `spike-mm`. info lists the same points. --json prints the result of apply or of info as one JSON object, for other programs, instead of the sentence.
+--spike MM (0.1 by default, 0 to 10; 0 gives no check) shows, on the error output, a point of the map that reads more than MM above or below what its neighbours give (a probe that slipped, a chip under the tip), and apply then writes nothing; --accept-doubtful (key `doubtful-readings = accept`) writes the program all the same, with the warning. The key of the file is `spike-mm`. info lists the same points.
+apply also writes nothing (and a dry run fails) when the correction of Z passes --max-shift MM either way (key `apply-max-shift-mm`, 2 by default, 0 for no limit, otherwise 0.001 to 100) or a corrected Z goes below --min-z MM (key `apply-min-z-mm`, -10 by default, -1000 to 0): a reading that is millimetres off would drive the tool into the board. --json prints the result of apply or of info as one JSON object, for other programs, instead of the sentence.
 --noise MM and --seed N of demo-map add to every point of the simulated table a reading error of up to MM (0 to 1; the same seed gives the same map) and --bad COL,ROW,MM adds MM to one point (COL and ROW from 1): a map to try the check of doubtful readings on.
 --decimals N writes X, Y and Z with N decimals (1 to 6, 3 by default); the same key is `decimals = N` in the file of --config, and the option wins over the file. The same goes for --max-lines (key `max-lines`).
 --unknown-axis refuse (assume-zero by default: the program starts at 0 on every axis) refuses a move that leaves out X, Y or Z before the program has set it, with the number of the line; the key of the file is `unknown-axis`.
@@ -303,6 +305,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let mut opts = Options::default();
             let mut warn_shift = 0.0;
             let mut spike = config::DEFAULT_SPIKE_MM;
+            let mut limits = ApplyLimits::default();
             let config_path = flag(&mut args, "--config")?;
             if let Some(path) = &config_path {
                 let text = read_text(path)?;
@@ -310,6 +313,18 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 settings.apply_to(&mut opts);
                 warn_shift = settings.warn_shift_mm;
                 spike = settings.spike_mm;
+                limits = settings.apply;
+            }
+            if let Some(m) = flag(&mut args, "--max-shift")? {
+                limits.max_shift_mm =
+                    apply_limits::parse_max_shift(&m).map_err(|e| format!("--max-shift: {e}"))?;
+            }
+            if let Some(m) = flag(&mut args, "--min-z")? {
+                limits.min_z_mm =
+                    apply_limits::parse_min_z(&m).map_err(|e| format!("--min-z: {e}"))?;
+            }
+            if switch(&mut args, "--accept-doubtful") {
+                limits.doubtful = Doubtful::Accept;
             }
             if let Some(u) = flag(&mut args, "--unknown-axis")? {
                 opts.unknown_axis =
@@ -404,6 +419,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             for s in &doubtful {
                 eprintln!("warning: {}", spike_text(s));
             }
+            // a doubtful reading, a correction beyond the limit or a Z below the floor: nothing is written, and a dry run does not pass
+            apply_limits::check(&r, &out, &doubtful, &limits)
+                .map_err(|refusal| refusal.text(Lang::from_env()))?;
             let mut summary = format!(
                 "{} moves corrected, {} pieces added, Z shifted from {:+.4} to {:+.4} mm",
                 r.moves, r.pieces_added, r.shift_min, r.shift_max

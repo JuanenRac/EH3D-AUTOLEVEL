@@ -318,7 +318,7 @@ fn a_single_bump_on_a_flat_table_is_the_only_doubtful_reading_and_the_limit_is_s
 }
 
 #[test]
-fn a_reading_that_is_too_low_is_told_with_a_negative_deviation_and_a_corner_is_never_judged() {
+fn a_reading_that_is_too_low_is_told_with_a_negative_deviation_and_a_corner_is_judged_too() {
     let mut map = HeightMap::flat(Grid::new((0.0, 0.0, 100.0, 100.0), 5, 5), 2.0);
     map.set(12, 1.5).unwrap();
     let s = spikes(&map, 0.1)[0];
@@ -331,7 +331,11 @@ fn a_reading_that_is_too_low_is_told_with_a_negative_deviation_and_a_corner_is_n
     assert!(text.ends_with("-0.5000 mm off"), "{text}");
     let mut corner = HeightMap::flat(map.grid, 0.0);
     corner.set(0, 9.0).unwrap();
-    assert!(spikes(&corner, 0.1).iter().all(|s| s.index != 0));
+    // the bad corner is the one listed, not its good neighbours
+    let listed = spikes(&corner, 0.1);
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(listed[0].index, 0);
+    assert!(near(listed[0].deviation(), 9.0));
 }
 
 #[test]

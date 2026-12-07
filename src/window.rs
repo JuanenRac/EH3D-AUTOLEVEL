@@ -2,9 +2,11 @@
 //! status line. The window (`gui`) only draws this and passes on what the person does, so everything that can be decided is decided here, in code that is tested. The program is levelled
 //! with `gcode::correct` and written with `gcode::mark_with_header`, the same functions as the command line.
 
+use crate::apply_limits::{self, ApplyLimits, Doubtful, Refusal};
+use crate::config::DEFAULT_SPIKE_MM;
 use crate::gcode::{correct, mark_with_header, words, Options, Report, DEFAULT_MAX_OUTPUT_LINES};
 use crate::lang::{fill, Lang, Msg};
-use crate::surface::{height, Method};
+use crate::surface::{height, spikes, Method};
 use crate::viewport::Viewport;
 use eh3d_levelling::{simulated_table, Grid, HeightMap};
 use std::path::{Path, PathBuf};
@@ -342,7 +344,7 @@ pub enum Status {
     Simulated {
         points: usize,
     },
-    Computed(Report),
+    Computed(Box<Report>),
     Written(String),
     /// Written, with comments that hold characters GRBL obeys at once: the file, how many lines and the first one.
     WrittenRealtime(String, usize, usize),
@@ -352,6 +354,8 @@ pub enum Status {
     SameFile(String),
     /// The reference point lies this many mm outside the measured area: every height would be a guess, and nothing is written unless the box allows it.
     ReferenceOutside(f64),
+    /// The levelled program breaks one of the limits of `apply` (a doubtful reading, a correction too large, a Z too deep): nothing is written.
+    Refused(Refusal),
     Failed(String),
 }
 
@@ -364,6 +368,7 @@ impl Status {
                 | Status::BadValue(_)
                 | Status::SameFile(_)
                 | Status::ReferenceOutside(_)
+                | Status::Refused(_)
                 | Status::Failed(_)
         )
     }
@@ -417,6 +422,7 @@ impl Status {
                 Msg::ReferenceOutsideBlocked.tr(lang),
                 &[format!("{mm:.2}").as_str()],
             ),
+            Status::Refused(r) => r.text(lang),
             Status::Failed(e) => fill(Msg::Failed.tr(lang), &[e]),
         }
     }
@@ -453,6 +459,10 @@ pub struct Window {
     pub show_corrected: bool,
     /// The box "write anyway" for a reference point outside the measured area.
     pub allow_reference_outside: bool,
+    /// The box "write anyway" for a map with doubtful readings.
+    pub accept_doubtful: bool,
+    /// The limits a levelled program must keep before it is written (the defaults of `apply`).
+    pub limits: ApplyLimits,
 }
 
 impl Window {
@@ -475,6 +485,8 @@ impl Window {
             show_original: true,
             show_corrected: true,
             allow_reference_outside: false,
+            accept_doubtful: false,
+            limits: ApplyLimits::default(),
         }
     }
 
@@ -751,7 +763,7 @@ impl Window {
                     options,
                 });
                 self.stale = false;
-                self.status = Status::Computed(report);
+                self.status = Status::Computed(Box::new(report));
                 true
             }
             Err(e) => {
@@ -782,6 +794,16 @@ impl Window {
         let outside = done.report.reference_outside_mm;
         if outside > 0.0 && !self.allow_reference_outside {
             self.status = Status::ReferenceOutside(outside);
+            return false;
+        }
+        // the limits of apply: a doubtful reading (unless the box allows it), a correction too large, a Z too deep
+        let mut limits = self.limits;
+        if self.accept_doubtful {
+            limits.doubtful = Doubtful::Accept;
+        }
+        let doubtful = spikes(&file.map, DEFAULT_SPIKE_MM);
+        if let Err(refusal) = apply_limits::check(&done.report, &done.text, &doubtful, &limits) {
+            self.status = Status::Refused(refusal);
             return false;
         }
         let source = self

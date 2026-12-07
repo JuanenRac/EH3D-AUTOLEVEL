@@ -62,11 +62,16 @@ fn no_limit_means_no_check() {
 }
 
 #[test]
-fn the_corners_are_never_judged_and_the_edges_are_judged_by_their_pair() {
-    let m = with(&plane_map(), 0, 3.0);
-    // a corner has no pair of neighbours: it is not listed itself, its neighbours are
-    assert!(spikes(&m, 0.1).iter().all(|s| s.index != 0));
-    assert!(!spikes(&m, 0.1).is_empty());
+fn the_corners_are_judged_by_the_points_in_line_and_the_edges_by_their_pair() {
+    // each of the four corners, too high and too low: the corner is the only point listed, and its good neighbours are not
+    for corner in [0, 4, 15, 19] {
+        for add in [3.0, -3.0, 0.4] {
+            let s = spikes(&with(&plane_map(), corner, add), 0.1);
+            assert_eq!(s.len(), 1, "corner {corner}, {add}: {s:?}");
+            assert_eq!(s[0].index, corner);
+            assert!((s[0].deviation() - add).abs() < 1e-9, "{s:?}");
+        }
+    }
     // the point 3 is on the first row, between two neighbours along X
     let edge = spikes(&with(&plane_map(), 2, 0.4), 0.1);
     assert_eq!(edge.len(), 1);
@@ -397,21 +402,28 @@ fn info_json_is_one_object_and_apply_json_replaces_the_sentence() {
         out.contains("\"spikes\":[{\"point\":21,\"column\":3,\"row\":4"),
         "{out}"
     );
-    let (code, out, err) = run(&["apply", &map, &prog, &outp, "--json"]);
+    let (code, out, err) = run(&["apply", &map, &prog, &outp, "--json", "--accept-doubtful"]);
     assert_eq!(code, Some(0), "{err}");
     assert_eq!(out.lines().count(), 1, "{out}");
     assert!(out.starts_with("{\"dry_run\":false,\"moves\":"), "{out}");
     assert!(out.contains("\"map_spikes\":1}"), "{out}");
     assert!(!out.contains("moves corrected"), "{out}");
     assert!(std::path::Path::new(&outp).exists());
-    let (code, out, _) = run(&["apply", &map, &prog, "--dry-run", "--json"]);
+    let (code, out, _) = run(&[
+        "apply",
+        &map,
+        &prog,
+        "--dry-run",
+        "--json",
+        "--accept-doubtful",
+    ]);
     assert_eq!(code, Some(0));
     assert!(out.starts_with("{\"dry_run\":true,"), "{out}");
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn apply_warns_of_a_doubtful_reading_and_writes_the_program_all_the_same() {
+fn apply_refuses_a_doubtful_reading_unless_it_is_accepted() {
     let dir = scratch("apply");
     let map = path(&dir, "m.txt");
     let prog = path(&dir, "p.nc");
@@ -420,7 +432,28 @@ fn apply_warns_of_a_doubtful_reading_and_writes_the_program_all_the_same() {
     run(&[
         "demo-map", &map, "0", "0", "100", "100", "6", "6", "--bad", "3,4,0.4",
     ]);
-    let (code, out, err) = run(&["apply", &map, &prog, &outp]);
+    // by default nothing is written, and a dry run fails too
+    let (code, _, err) = run(&["apply", &map, &prog, &outp]);
+    assert_ne!(code, Some(0), "{err}");
+    assert!(
+        err.contains("1 doubtful readings (the first is point 21"),
+        "{err}"
+    );
+    assert!(!std::path::Path::new(&outp).exists());
+    let (code, _, _) = run(&["apply", &map, &prog, "--dry-run"]);
+    assert_ne!(code, Some(0));
+    // accepted by the option or by the file: written, with the warning
+    let accept = path(&dir, "accept.cfg");
+    fs::write(
+        &accept,
+        "doubtful-readings = accept
+",
+    )
+    .unwrap();
+    let (code, _, err) = run(&["apply", &map, &prog, &outp, "--config", &accept]);
+    assert_eq!(code, Some(0), "{err}");
+    let _ = fs::remove_file(&outp);
+    let (code, out, err) = run(&["apply", &map, &prog, &outp, "--accept-doubtful"]);
     assert_eq!(code, Some(0), "{err}");
     assert!(
         err.contains("warning: point 21 of the map (column 3, row 4,"),
@@ -441,7 +474,15 @@ fn apply_warns_of_a_doubtful_reading_and_writes_the_program_all_the_same() {
     assert!(!err.contains("point 21"), "{err}");
     let _ = fs::remove_file(&outp);
     let (_, _, err) = run(&[
-        "apply", &map, &prog, &outp, "--config", &cfg, "--spike", "0.1",
+        "apply",
+        &map,
+        &prog,
+        &outp,
+        "--config",
+        &cfg,
+        "--spike",
+        "0.1",
+        "--accept-doubtful",
     ]);
     assert!(err.contains("point 21"), "{err}");
     let _ = fs::remove_dir_all(&dir);
