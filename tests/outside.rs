@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/outside.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A program that goes outside the measured area, or a reference point outside it, is counted and warned about.
 
 use eh3d_autolevel::gcode::{correct, outside_warning, Options};

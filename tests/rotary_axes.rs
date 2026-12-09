@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/rotary_axes.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The three rotary axes: A and B turn the tool about X and about Y, so each tilts the point that is cut and adds `r * (1 - cos(angle))` to Z (with its own radius, the two add up);
 //! C turns about Z and never changes the height. Besides the values worked out by hand, a simulated machine walks the levelled program and checks, at every written line, that the depth
 //! of the tool below the table is the depth the original program asked for, with the axes turning inside moves that are cut in pieces. Nothing has run on a machine with rotary axes.

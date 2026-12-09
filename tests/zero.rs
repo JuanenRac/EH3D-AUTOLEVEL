@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/zero.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The zero of the correction is the same in EH3D-AUTOLEVEL and in EH3D-ISOCAM: Z is the depth of the program plus the height of the map at the point less its height at the
 //! point where Z zero was set. A program that already follows a height map is not corrected a second time.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/read_limit.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The size limit of the files the command line reads: a file within it is read, a bigger one is refused with its name and nothing is loaded.
 
 use eh3d_autolevel::window::{read_limited, write_atomic};

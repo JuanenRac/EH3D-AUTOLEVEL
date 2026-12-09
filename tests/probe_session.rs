@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/probe_session.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A probing session against a twin of the probe node: the readings of a table, with the faults a probe has (no contact, a garbled line, a reading of another
 //! point, a spike) and the way back from them (try again, resume a session that was cut, re-measure the point that does not fit). The twin is deterministic: the
 //! same seed gives the same readings. Nothing here has run on a real probe.

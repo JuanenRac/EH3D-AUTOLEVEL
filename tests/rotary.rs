@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/rotary.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The rotary axes A, B and C: when a cutting move is cut in pieces their words are interpolated in a straight line like X and Y, and the settings file gives the limit of lines.
 
 use eh3d_autolevel::config::{default_file, parse, parse_max_lines, Settings};

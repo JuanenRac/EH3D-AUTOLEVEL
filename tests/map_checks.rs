@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/map_checks.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The checks of the height map: doubtful readings, the roughness, the points not measured, the JSON of `info` and `apply`, the setting `spike-mm` and the noise of `demo-map`.
 
 use eh3d_autolevel::config::{default_file, parse, parse_spike, Settings, DEFAULT_SPIKE_MM};

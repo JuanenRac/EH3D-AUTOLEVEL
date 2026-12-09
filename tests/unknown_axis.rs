@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/unknown_axis.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A move that leaves out an axis the program has not set yet: taken as 0 (the way it always was) or refused, by setting.
 
 use eh3d_autolevel::config::{default_file, parse, parse_unknown_axis, Settings};

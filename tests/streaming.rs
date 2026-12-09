@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/streaming.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The correction made while the program is sent: an emitter takes the original program line by line, gives the corrected lines as the file correction would, keeps the depth limits and
 //! stops in a safe state (the spindle off, the tool lifted, nothing more sent) when the map does not cover the place, when a Z would go too deep or the correction is too large, or when a
 //! line cannot be levelled. A simulated machine is what the lines are tried on; nothing is sent to a real machine and the sending program of the suite does not call it yet.

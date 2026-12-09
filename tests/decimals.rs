@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/decimals.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The decimals of the coordinates of the levelled program: three by default, from 1 to 6 as a setting of the settings file or of the command line.
 
 use eh3d_autolevel::config::{default_file, parse, parse_decimals, Settings};

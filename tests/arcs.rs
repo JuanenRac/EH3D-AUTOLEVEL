@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/arcs.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Arcs (G2, G3) cut into straight pieces that follow the table: the pieces lie on the circle, no chord strays from the arc by more than the tolerance of the settings, the height of the map
 //! is the one of each piece and the last piece ends where the arc ends. What cannot be told is refused with its line, arcs are refused unless the setting says otherwise, and random
 //! programs with arcs are cut or refused without a panic. Tried on a computer only: no arc has been cut on a machine.

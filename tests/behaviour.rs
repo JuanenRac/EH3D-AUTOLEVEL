@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/behaviour.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Behaviour at the exact edge of each rule: the words of a G-code line, the way a coordinate is written, the correction of the axis A, the limits of the settings, and the surface
 //! between the measured points (also with seeded maps). Nothing here uses a clock or the network.
 

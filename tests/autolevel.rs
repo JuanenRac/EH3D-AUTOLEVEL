@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/autolevel.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_autolevel::gcode::{correct, Options};
 use eh3d_autolevel::surface::{bicubic, height, Method};
 use eh3d_levelling::{Grid, HeightMap};

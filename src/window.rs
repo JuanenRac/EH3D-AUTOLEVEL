@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - src/window.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The state of the window without a screen: the program and the height map that are open, the settings, the levelled program, the paths and colours to draw, the files to write and the
 //! status line. The window (`gui`) only draws this and passes on what the person does, so everything that can be decided is decided here, in code that is tested. The program is levelled
 //! with `gcode::correct` and written with `gcode::mark_with_header`, the same functions as the command line.

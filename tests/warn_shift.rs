@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/warn_shift.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The warning for a correction of Z that is larger than a limit: values worked out by hand for a table that rises 0.001 mm for every mm along X, the settings file and the command line.
 
 use eh3d_autolevel::config::{default_file, parse, parse_warn_shift, Settings};

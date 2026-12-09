@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More tests: the mark of a levelled program, the bicubic surface at the edges and on a plane, and the methods side by side.
 
 use eh3d_autolevel::gcode::{correct, levelled_line, mark, realtime_warning, Options, MARK};

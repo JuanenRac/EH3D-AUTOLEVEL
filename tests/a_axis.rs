@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/a_axis.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The correction of Z for the turn of the axis A: `r * (1 - cos(A))` added to Z after the height of the table, with values worked out by hand (r = 50 mm: A45 gives 14.6447 mm, A60
 //! gives 25, A90 gives 50, A180 gives 100), the settings file and the command line.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - src/arcs.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Arcs (G2 clockwise, G3 counter-clockwise, in the plane of X and Y) cut into straight pieces, so that each piece can get the Z that the map gives for its end. The pieces are chords:
 //! every end lies on the circle, and the most that a chord strays from the arc (its sagitta) is the tolerance that is a setting; a piece is never longer than `max_segment_mm` either, so
 //! the table is followed along the curve as it is along a straight move. The Z of the arc goes in a straight line from where it was to where it ends (a helix when it changes).

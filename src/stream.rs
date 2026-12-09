@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - src/stream.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The correction made while the program is sent, line by line, in the place of the correction of the whole file before it: a [`Streamer`] takes the lines of the original program one at a
 //! time and gives back the lines to send, with the height of the map for each piece, exactly as [`crate::gcode::correct`] would have written them. It is a model of the emitter of a
 //! sending program: it never reads a machine and it sends nothing by itself; [`SimMachine`] is the machine that the lines are tried on.

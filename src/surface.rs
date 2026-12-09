@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - src/surface.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The height of the table between the measured points: bilinear (the one of the map) or bicubic (Catmull-Rom, smooth across the points).
 
 use eh3d_levelling::HeightMap;

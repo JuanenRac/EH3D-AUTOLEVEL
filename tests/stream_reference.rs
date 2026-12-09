@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/stream_reference.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! `stream` refuses a reference point that lies outside the measured area, as `apply` does, unless `--allow-reference-outside` is given: nothing is kept (`--out` is not written) and the
 //! run does not pass.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/strict.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A program is never levelled twice, and the command line refuses what it does not understand.
 
 use eh3d_autolevel::gcode::{correct, levelled_line, mark, Options};

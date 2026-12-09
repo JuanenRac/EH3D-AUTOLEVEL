@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/edge_cases.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Edge cases found by looking for what breaks: a map with no width or no height with the bicubic method, heights so large that the program that is written has numbers nobody can send,
 //! files that start with the mark of a UTF-8 file of Windows, the seed of `demo-map` that works out to 0 and the places of a template that a value can fill again. Random cases use a fixed seed.
 

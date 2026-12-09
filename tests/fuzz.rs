@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/fuzz.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Random programs with a fixed seed: lines made of the words a G-code program has (and a few that it should not), with the compensation of A and B on, are levelled without a panic;
 //! when the levelling goes through, what it writes holds no number that is not finite and every line is a word of the original or a move the levelling made.
 

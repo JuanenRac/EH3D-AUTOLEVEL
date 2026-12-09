@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - tests/start_pos.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The start position of the program, taken from what a machine reports instead of being assumed to be 0 on every axis. The machine is the simulated GRBL of the controller crate of the suite
 //! (and the text of saved reports of GRBL and Marlin): nothing here reads a real machine. A machine that is moving, in alarm or silent gives no place, a report that cannot be trusted is refused,
 //! and what is read from damaged text never panics.

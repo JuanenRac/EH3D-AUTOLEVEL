@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-AUTOLEVEL - src/start.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Where the tool stands when the program starts, taken from what a machine reports instead of being assumed to be 0 on every axis. Nothing here talks to a real machine: the place comes
 //! from a controller of `eh3d-controller` (the shared simulated GRBL and Marlin are what the tests ask) or from the text of a report that was saved (a status report of GRBL, `<Idle|WPos:...>`,
 //! or the answer to `M114` of Marlin), and it is read with the readers of that crate, not with new ones.
