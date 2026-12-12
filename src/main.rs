@@ -31,6 +31,9 @@ const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the 
 
   eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
   eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
+  eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in the folder heightmaps/ of the branch autolevel/ of a .eh3d project (the project must exist)
+  eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps, with the points measured of each
+  eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file (never over the project)
   eh3d-autolevel config                            every setting with its default, as a file
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
   eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
@@ -292,6 +295,106 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
     Ok(!exit_zero)
 }
 
+/// `project save-map`, `project maps` and `project load-map`: the height maps of a `.eh3d` project. Only the branch `autolevel/` of the project is written, and a map with a doubtful
+/// reading is not kept unless `--accept-doubtful` is given.
+fn project_command(mut args: Vec<String>) -> Result<(), String> {
+    use eh3d_autolevel::eh3dfile;
+    if args.is_empty() {
+        return Err("project needs save-map, maps or load-map (see help)".into());
+    }
+    let sub = args.remove(0);
+    match sub.as_str() {
+        "save-map" => {
+            let name = flag(&mut args, "--name")?;
+            let spike = match flag(&mut args, "--spike")? {
+                Some(s) => config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?,
+                None => config::DEFAULT_SPIKE_MM,
+            };
+            let accept = switch(&mut args, "--accept-doubtful");
+            finish(&args, 2)?;
+            let (project, map) = match args.as_slice() {
+                [p, m] => (p.as_str(), m.as_str()),
+                _ => return Err("project save-map needs a project and a map".into()),
+            };
+            if same_file(project, map) {
+                return Err(format!("{map}: the map is the project"));
+            }
+            let text = read_text(map)?;
+            let name = name.unwrap_or_else(|| file_name_of(map));
+            let told =
+                eh3dfile::save_map(std::path::Path::new(project), &name, &text, spike, accept)?;
+            for line in told {
+                eprintln!("note: {line}");
+            }
+            println!(
+                "{} kept in {}/{} of {project}",
+                eh3dfile::map_name(&name)?,
+                eh3dfile::KIT.branch,
+                eh3dfile::MAPS_DIR
+            );
+            Ok(())
+        }
+        "maps" => {
+            let json = switch(&mut args, "--json");
+            finish(&args, 1)?;
+            let project = args.first().ok_or("project maps needs a project")?;
+            let maps = eh3dfile::list_maps(std::path::Path::new(project))?;
+            if json {
+                let items: Vec<String> = maps
+                    .iter()
+                    .map(|(n, m, t)| {
+                        format!(
+                            "{{\"name\":{},\"measured\":{m},\"points\":{t}}}",
+                            json_text(n)
+                        )
+                    })
+                    .collect();
+                println!("{{\"maps\":[{}]}}", items.join(","));
+            } else if maps.is_empty() {
+                println!("the project keeps no height map");
+            } else {
+                for (n, m, t) in &maps {
+                    println!("{n}: {m} of {t} points measured");
+                }
+            }
+            Ok(())
+        }
+        "load-map" => {
+            finish(&args, 3)?;
+            let [project, name, out] = args.as_slice() else {
+                return Err(
+                    "project load-map needs a project, the name of a map and a file".into(),
+                );
+            };
+            if same_file(out, project) {
+                return Err(format!("{out}: the output file is the project"));
+            }
+            let text = eh3dfile::read_map(std::path::Path::new(project), name)?;
+            write_atomic(std::path::Path::new(out), &text)?;
+            println!("{out} written");
+            Ok(())
+        }
+        other => Err(format!(
+            "project {other}: unknown (save-map, maps or load-map)"
+        )),
+    }
+}
+
+/// A text as a JSON string.
+fn json_text(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn run(mut args: Vec<String>) -> Result<(), String> {
     if args.is_empty() || matches!(args[0].as_str(), "help" | "--help" | "-h") {
         println!("{HELP}");
@@ -304,6 +407,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     if cmd == "server" {
         return server_command(args);
+    }
+    if cmd == "project" {
+        return project_command(args);
     }
     match cmd.as_str() {
         "apply" => {

@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The height maps of a table can live inside a `.eh3d` project (`project save-map`, `project maps`, `project load-map`):** a map is kept in the folder `heightmaps/` of the branch `autolevel/` of a project that already exists, and only that branch is written. The text must be a map, a map with a doubtful reading is refused unless `--accept-doubtful` is given, a project keeps at most 64 maps, a name is plain (letters, digits, `.`, `_`, `-`) and a map is never written over the project. A map read back is checked again before it is written to a file. Nothing is levelled from the project: `apply` takes the file as with any other map and keeps its checks and limits. 11 more tests of the Rust code, for the above. Host-tested only; the folder `heightmaps/` is not yet named by the project crate of EH3D-COMMON (it is kept as a file of the branch of this program).
 ## [0.1.8] - Nothing is written from a doubtful height map, and the correction has limits
 
 - **Every code file carries the header of authorship with the mail of the author:** the name of the repository and the path of the file, the author with his mail and the licence; `tools/headers.py` writes it (`--write`) and `tools/ci_validate.py` fails on a code file without it.

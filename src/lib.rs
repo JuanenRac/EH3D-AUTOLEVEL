@@ -13,6 +13,7 @@ pub mod apply_limits;
 pub mod arcs;
 pub mod browse;
 pub mod config;
+pub mod eh3dfile;
 pub mod gcode;
 #[cfg(feature = "gui")]
 pub mod gui;
