@@ -182,11 +182,8 @@ EH3D-AUTOLEVEL/
 │   ├── stream.rs                                o emissor que nivela linha a linha, os seus limites e uma máquina simulada
 │   ├── start.rs                                 a posição inicial, lida de um controlador ou de um relatório guardado
 │   ├── surface.rs                               uma parte da lógica
-│   ├── browse.rs                                a lista de ficheiros da janela que abre um ficheiro
 │   ├── gui.rs                                   a janela (egui, com a funcionalidade gui): desenha o estado e transmite o que a pessoa faz
 │   ├── lang.rs                                  as palavras da janela nos oito idiomas
-│   ├── shot.rs                                  o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã
-│   ├── viewport.rs                              zoom e deslocamento da imagem, em números simples
 │   └── window.rs                                o estado da janela sem ecrã: programa, mapa, definições e exportação
 ├── tests/
 │   ├── fuzz.rs                                  testes com semente fixa: ficheiros danificados, cortes e números estranhos

@@ -182,11 +182,8 @@ EH3D-AUTOLEVEL/
 │   ├── stream.rs                                l'émetteur qui nivelle ligne par ligne, ses limites et une machine simulée
 │   ├── start.rs                                 la position de départ, lue sur un contrôleur ou dans un rapport enregistré
 │   ├── surface.rs                               une partie de la logique
-│   ├── browse.rs                                la liste des fichiers de la fenêtre d'ouverture d'un fichier
 │   ├── gui.rs                                   la fenêtre (egui, avec la fonctionnalité gui) : dessine l'état et transmet ce que fait la personne
 │   ├── lang.rs                                  les mots de la fenêtre dans les huit langues
-│   ├── shot.rs                                  le mode capture de la fenêtre (--shot) : ses arguments, lus et vérifiés sans écran
-│   ├── viewport.rs                              zoom et déplacement de l'image, en simples nombres
 │   └── window.rs                                l'état de la fenêtre sans écran : programme, carte, réglages et export
 ├── tests/
 │   ├── fuzz.rs                                  tests à graine fixe : fichiers abîmés, coupures et nombres étranges
