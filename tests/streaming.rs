@@ -374,7 +374,7 @@ fn random_programs_are_sent_or_stopped_without_a_panic() {
 }
 
 #[test]
-fn the_settings_hold_the_limits_and_the_command_stops_with_the_code_2() {
+fn the_settings_hold_the_limits_and_the_command_stops_with_the_code_1() {
     // the file: the defaults are the conservative ones, each key has its range, and a bad line says its number
     let s = parse("").unwrap();
     assert_eq!(s.stream, StreamLimits::default());
@@ -458,7 +458,7 @@ fn the_settings_hold_the_limits_and_the_command_stops_with_the_code_2() {
     );
     // the stream stops: exit code 2, the reason on the error output, and the safe lines at the end of the file that was kept
     let (code, out, e) = run(&["stream", &map, &bad, "--out", &sent]);
-    assert_eq!(code, Some(2), "{out} {e}");
+    assert_eq!(code, Some(1), "{out} {e}");
     assert!(
         e.contains("stopped: line 5:") && e.contains("outside the measured area"),
         "{e}"
@@ -471,7 +471,7 @@ fn the_settings_hold_the_limits_and_the_command_stops_with_the_code_2() {
         "{kept}"
     );
     let (code, out, _) = run(&["stream", &map, &bad, "--json"]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(1));
     assert!(
         out.contains("\"stopped\":true")
             && out.contains("\"stop_line\":5")
@@ -482,9 +482,9 @@ fn the_settings_hold_the_limits_and_the_command_stops_with_the_code_2() {
     let cfg = path("wide.cfg");
     std::fs::write(&cfg, "stream-outside-mm = 60\n").unwrap();
     assert_eq!(run(&["stream", &map, &bad, "--config", &cfg]).0, Some(0));
-    // wrong use is an error (exit code 1), not a stop
-    assert_eq!(run(&["stream", &map]).0, Some(1));
-    assert_eq!(run(&["stream", &map, &good, "--nope"]).0, Some(1));
+    // wrong use is an error (exit code 2), not a stop
+    assert_eq!(run(&["stream", &map]).0, Some(2));
+    assert_eq!(run(&["stream", &map, &good, "--nope"]).0, Some(2));
     assert_eq!(run(&["stream", &map, "no-such-file.nc"]).0, Some(1));
 }
 
@@ -517,7 +517,7 @@ fn the_stream_never_writes_over_what_it_reads_and_stops_at_a_jog() {
     assert_eq!(std::fs::read_to_string(&map).unwrap(), table);
     std::fs::write(&program, "G0 Z5\n$J=G91 X10 F500\n").unwrap();
     let (code, e) = run(&["stream", &map, &program, "--out", &sent]);
-    assert_eq!(code, Some(2), "{e}");
+    assert_eq!(code, Some(1), "{e}");
     assert!(e.contains("stopped: line 2:") && e.contains("$J="), "{e}");
     assert!(!std::fs::read_to_string(&sent).unwrap().contains('$'));
 }
@@ -621,7 +621,7 @@ fn a_stream_that_could_not_verify_part_of_the_job_is_inconclusive() {
         ],
     ] {
         let (code, out, e) = run(&args);
-        assert_eq!(code, Some(2), "{args:?}: {out}{e}");
+        assert_eq!(code, Some(1), "{args:?}: {out}{e}");
         assert!(e.contains("Inconclusive"), "{args:?}: {e}");
         let mut old = args.clone();
         old.extend(["--config", cfg.as_str()]);

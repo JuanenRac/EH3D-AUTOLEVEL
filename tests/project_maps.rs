@@ -238,6 +238,6 @@ fn the_command_line_refuses_a_doubtful_map_a_project_as_output_and_a_map_that_is
     assert_eq!(code, 1);
     assert!(err.contains("the map is the project"), "{err}");
     let (code, _, err) = run(&["project", "frobnicate"]);
-    assert_eq!(code, 1);
+    assert_eq!(code, 2);
     assert!(err.contains("unknown"), "{err}");
 }

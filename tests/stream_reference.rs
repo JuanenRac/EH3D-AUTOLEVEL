@@ -88,7 +88,7 @@ fn the_flag_lets_the_stream_run_and_it_is_still_inconclusive() {
         &out,
     ];
     let (code, o, e) = run(&args);
-    assert_eq!(code, Some(2), "{o}{e}");
+    assert_eq!(code, Some(1), "{o}{e}");
     assert!(e.contains("Inconclusive"), "{e}");
     assert!(
         Path::new(&out).exists(),
@@ -103,7 +103,7 @@ fn the_flag_lets_the_stream_run_and_it_is_still_inconclusive() {
         "--allow-reference-outside",
         "--json",
     ]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(1));
     assert!(o.contains("\"not_checked\":1"), "{o}");
 }
 
@@ -152,7 +152,7 @@ fn a_reference_that_is_not_a_number_is_an_error_and_not_a_panic() {
     let (map, prog, _) = files("nan");
     for r in ["nan,0", "0,inf", "abc", "1,2,3", ",", "5,", ""] {
         let (code, o, e) = run(&["stream", &map, &prog, "--ref", r]);
-        assert_eq!(code, Some(1), "--ref {r:?}: {o}{e}");
+        assert_eq!(code, Some(2), "--ref {r:?}: {o}{e}");
         assert!(!e.contains("panicked"), "{e}");
     }
 }
@@ -234,7 +234,7 @@ fn stream_and_apply_agree_on_every_reference_point_of_a_seeded_run() {
                 "--json",
                 "--allow-reference-outside",
             ]);
-            assert!(f.0 == Some(2) || f.0 == Some(0), "{r}: {:?}", f);
+            assert!(f.0 == Some(1) || f.0 == Some(0), "{r}: {:?}", f);
             assert!(!refused(&f.2), "{r}: {}", f.2);
         } else {
             inside += 1;
