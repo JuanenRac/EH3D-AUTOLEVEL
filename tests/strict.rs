@@ -236,7 +236,11 @@ fn the_command_line_reports_a_bad_segment_a_bad_reference_and_a_missing_file() {
         (vec!["info", &tmp("nope.txt")], "nope.txt"),
     ] {
         let (c, _, e) = code(&args);
-        assert_eq!(c, Some(1), "{args:?}: {e}");
+        assert_eq!(
+            c,
+            Some(if !word.contains("nope") { 2 } else { 1 }),
+            "{args:?}: {e}"
+        );
         assert!(e.starts_with("error:") && e.contains(word), "{args:?}: {e}");
     }
     assert!(
@@ -309,7 +313,7 @@ fn the_demo_map_checks_its_numbers_and_never_panics_on_strange_corners() {
         ),
     ] {
         let (c, _, e) = code(&args);
-        assert_eq!(c, Some(if ok { 0 } else { 1 }), "{args:?}: {e}");
+        assert_eq!(c, Some(if ok { 0 } else { 2 }), "{args:?}: {e}");
     }
     // corners that are equal or reversed are odd but must end with an exit code, never a crash
     for corners in [

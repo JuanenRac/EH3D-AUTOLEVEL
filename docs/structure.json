@@ -145,19 +145,6 @@
           }
         },
         {
-          "name": "browse.rs",
-          "desc": {
-            "en": "the list of files of the window that opens a file",
-            "es": "la lista de ficheros de la ventana que abre un fichero",
-            "de": "die Dateiliste des Fensters zum Öffnen einer Datei",
-            "fr": "la liste des fichiers de la fenêtre d'ouverture d'un fichier",
-            "it": "l'elenco dei file della finestra che apre un file",
-            "ja": "ファイルを開くウィンドウのファイル一覧",
-            "zh": "打开文件窗口的文件列表",
-            "pt": "a lista de ficheiros da janela que abre um ficheiro"
-          }
-        },
-        {
           "name": "gui.rs",
           "desc": {
             "en": "the window (egui, with the gui feature): draws the state and passes on what the person does",
@@ -181,32 +168,6 @@
             "ja": "ウィンドウの文言（8言語）",
             "zh": "窗口的文字（八种语言）",
             "pt": "as palavras da janela nos oito idiomas"
-          }
-        },
-        {
-          "name": "shot.rs",
-          "desc": {
-            "en": "the picture mode of the window (--shot): its arguments, read and checked without a screen",
-            "es": "el modo de captura de la ventana (--shot): sus argumentos, leídos y comprobados sin pantalla",
-            "de": "der Bildmodus des Fensters (--shot): seine Argumente, ohne Bildschirm gelesen und geprüft",
-            "fr": "le mode capture de la fenêtre (--shot) : ses arguments, lus et vérifiés sans écran",
-            "it": "la modalità immagine della finestra (--shot): i suoi argomenti, letti e verificati senza schermo",
-            "ja": "ウィンドウの画像モード（--shot）：画面なしで読み取り・検証される引数",
-            "zh": "窗口的截图模式（--shot）：无需屏幕即可读取和检查其参数",
-            "pt": "o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã"
-          }
-        },
-        {
-          "name": "viewport.rs",
-          "desc": {
-            "en": "zoom and pan of the picture, in plain numbers",
-            "es": "zoom y desplazamiento de la imagen, en números simples",
-            "de": "Zoom und Verschiebung des Bildes, in einfachen Zahlen",
-            "fr": "zoom et déplacement de l'image, en simples nombres",
-            "it": "zoom e spostamento dell'immagine, in semplici numeri",
-            "ja": "画像の拡大縮小と移動（単純な数値）",
-            "zh": "图像的缩放和平移（纯数值）",
-            "pt": "zoom e deslocamento da imagem, em números simples"
           }
         },
         {
@@ -271,14 +232,14 @@
         {
           "name": "streaming.rs",
           "desc": {
-            "en": "tests of the emitter: the safe stop, the limits and the command with the code 2",
-            "es": "pruebas del emisor: la parada segura, los límites y la orden con el código 2",
-            "de": "Tests des Senders: sicherer Halt, Grenzen und der Befehl mit Code 2",
-            "fr": "tests de l'émetteur : l'arrêt sûr, les limites et la commande avec le code 2",
-            "it": "test dell'emettitore: l'arresto sicuro, i limiti e il comando con il codice 2",
-            "ja": "エミッタのテスト：安全停止、上限、終了コード 2 のコマンド",
-            "zh": "发射器测试：安全停止、上限以及退出码 2 的命令",
-            "pt": "testes do emissor: a paragem segura, os limites e o comando com o código 2"
+            "en": "tests of the emitter: the safe stop, the limits and the command with the code 1",
+            "es": "pruebas del emisor: la parada segura, los límites y la orden con el código 1",
+            "de": "Tests des Senders: sicherer Halt, Grenzen und der Befehl mit Code 1",
+            "fr": "tests de l'émetteur : l'arrêt sûr, les limites et la commande avec le code 1",
+            "it": "test dell'emettitore: l'arresto sicuro, i limiti e il comando con il codice 1",
+            "ja": "エミッタのテスト：安全停止、上限、終了コード 1 のコマンド",
+            "zh": "发射器测试：安全停止、上限以及退出码 1 的命令",
+            "pt": "testes do emissor: a paragem segura, os limites e o comando com o código 1"
           }
         },
         {

@@ -320,7 +320,15 @@ fn demo_map_refuses_a_wrong_noise_seed_or_bad_point() {
         (vec!["--bad", "2,2,x"], "--bad MM 'x' is not a number"),
     ] {
         let (code, _, err) = base(&extra);
-        assert_eq!(code, Some(1), "{extra:?}");
+        assert_eq!(
+            code,
+            Some(if what.contains("outside the map") {
+                1
+            } else {
+                2
+            }),
+            "{extra:?}"
+        );
         assert!(err.contains(what), "{extra:?}: {err}");
     }
     assert!(!std::path::Path::new(&out).exists());
@@ -354,7 +362,7 @@ fn info_lists_the_doubtful_reading_of_a_simulated_bad_point_and_the_other_number
         assert!(!out.contains("doubtful"), "{limit}: {out}");
     }
     let (code, _, err) = run(&["info", &map, "--spike", "11"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--spike") && err.contains("0 to 10"), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -616,7 +624,7 @@ fn to_server_is_refused_before_any_work_and_the_local_mode_is_untouched() {
     let (map, prog) = map_and_program(&dir);
     let out = path(&dir, "out.nc");
     let (code, _, e) = run(&["apply", &map, &prog, &out, "--to-server"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(e.contains("--config"), "{e}");
     assert!(!std::path::Path::new(&out).exists(), "nothing was written");
     let cfg = path(&dir, "none.cfg");
@@ -734,7 +742,7 @@ fn the_server_command_shows_the_link_without_the_token_and_what_the_server_answe
     assert_eq!(code, Some(0));
     assert!(o.contains("server mode is off"), "{o}");
     let (code, _, e) = run(&["server", "restart"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(e.contains("unknown"), "{e}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -757,7 +765,11 @@ fn the_keys_of_the_link_are_read_from_the_settings_file_with_their_ranges_and_gi
     ] {
         fs::write(&cfg, text).unwrap();
         let (code, _, e) = run(&["apply", &map, &prog, &out, "--config", &cfg]);
-        assert_eq!(code, Some(1), "{text}");
+        assert_eq!(
+            code,
+            Some(if text.contains("a b") { 1 } else { 2 }),
+            "{text}"
+        );
         assert!(e.contains(word) && e.contains("line"), "{text}: {e}");
     }
     let _ = fs::remove_dir_all(&dir);

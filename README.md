@@ -17,7 +17,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-autolevel`) with 344 tests that run on a computer: corrects the Z of a G-code program with the height map of the table, cutting the moves in pieces that follow the surface. It has a window (built with `--features gui`) that opens a G-code program and a height map, shows the table as a coloured mesh with the levelled paths over it and exports, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-autolevel`) with 338 tests that run on a computer: corrects the Z of a G-code program with the height map of the table, cutting the moves in pieces that follow the surface. It has a window (built with `--features gui`) that opens a G-code program and a height map, shows the table as a coloured mesh with the levelled paths over it and exports, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.8` |
 | Maturity | Functional |
-| Tests | 344 |
+| Tests | 338 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -46,7 +46,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | corrects the Z of a G-code program with the height map of the table, cutting the moves in pieces that follow the surface; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-autolevel` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 344 tests pass (`cargo test`), with normal cases, edge cases and damaged input. They include a seeded simulation of a probing session with the faults of the probe node with injected faults and recovery. |
+| Tests | 🟡 | 338 tests pass (`cargo test`), with normal cases, edge cases and damaged input. They include a seeded simulation of a probing session with the faults of the probe node with injected faults and recovery. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): open or drop a program and a height map, simulate a table, see the table as a coloured mesh and the levelled paths, zoom and pan, set the levelling, export; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -98,8 +98,9 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 * **The axes B and C:** the axis B (a turn about Y) has the same compensation with its own radius (`b-axis-compensation = tilt` and `b-axis-radius-mm` in the file, `--b-compensation` and `--b-radius`) and the two add up; the axis C turns about Z, changes no height and needs none (its words are carried and interpolated like A and B). A simulated machine walks the levelled program and checks the depth below the table; nothing has run on a machine with rotary axes. **A move that leaves out an axis:** by default the program is taken to start at 0 on every axis; `unknown-axis = refuse` (`--unknown-axis refuse`) refuses, with the number of the line, a move that leaves out X, Y or Z before the program has set it.
 * **The levelled program starts with the standard header:** the generator and its version, the units, the program it came from with its SHA-256 and the tools, as comment lines before the mark; the tests read the result back with the reader of the suite and find no warning, no rapid move into the material and no cut with the spindle off.
 * **Doubtful readings, the roughness of the map and the points not measured:** `info` and `apply` show a point of the map that reads more than `--spike MM` (or `spike-mm` in the settings file, from 0 to 10 mm, 0.1 by default, 0 for no check) above or below what its neighbours give (a probe that slipped, a chip under the tip), listing only the point that is furthest off (a bad corner is judged by the two points in line beside it); `apply` then writes nothing unless `--accept-doubtful` (or `doubtful-readings = accept`) is given; `info` also prints the area and the spacing of the grid, the roughness (the root mean square distance from the closest plane) and the numbers of the points that were not measured. `--json` prints the result of `info` or of `apply` as one JSON object for other programs, and `demo-map` takes `--noise MM`, `--seed N` and `--bad COL,ROW,MM` to make a simulated map with reading errors and a bad point, so that the check can be tried. Tested on a computer only.
+* **Height maps inside a `.eh3d` project** (`src/eh3dfile.rs`): `project save-map` keeps a map in the folder `heightmaps/` of the branch `autolevel/` of a project that already exists, `project maps` lists them and `project load-map` writes one back to a file. Only that branch is written, the map must be a map, a map with a doubtful reading is not kept unless `--accept-doubtful` is given, a project keeps at most 64 maps and a map is never written over the project. `apply` then checks the file that comes back like any other map.
 * **Arcs cut into pieces (off by default):** with `arcs = cut` in the settings file (or `--arcs cut`) an arc (G2, G3 in the plane of X and Y, with I and J, with R or as a full circle) is cut into straight pieces whose ends lie on the circle; `arc-tolerance-mm` (from 0.001 to 1 mm, 0.01 by default; `--arc-tolerance`) is the most a piece may stray from the arc, a piece is never longer than the segment either, each piece gets the Z that the map gives for its end and Z goes in a straight line along the arc (a helix). An arc that has no centre, a radius that is too small or an end that is not on the circle is refused with the number of the line. Tried on a computer only.
-* **The correction while the program is sent:** `eh3d-autolevel stream MAP.txt IN.nc` runs the program through an emitter that levels it line by line, as a sending program would, into a simulated machine. It stops, with the spindle off and the tool lifted, and exits with the code 2 when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction of Z beyond `stream-max-shift-mm` or cannot be levelled; nothing of that line is sent. The limits and `stream-safe-z-mm` are keys of the settings file with conservative defaults. Nothing is sent to a real machine, and the sending program of the suite does not call it yet. A stream that goes to the end is still inconclusive, and exits with 2, when the program has no move: that is not a pass. A reference point outside the measured area is refused before anything is sent: `stream` exits with 1 and keeps nothing (`--out` is not written and `--json` prints no report) unless `--allow-reference-outside` is given; with it the run goes on and is inconclusive, with 2. A corrected coordinate beyond 1000000 mm stops the stream with the number of its line. `inconclusive-exit-zero = yes` in the settings file exits such a run with 0, and the output still says it.
+* **The correction while the program is sent:** `eh3d-autolevel stream MAP.txt IN.nc` runs the program through an emitter that levels it line by line, as a sending program would, into a simulated machine. It stops, with the spindle off and the tool lifted, and exits with the code 1 when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction of Z beyond `stream-max-shift-mm` or cannot be levelled; nothing of that line is sent. The limits and `stream-safe-z-mm` are keys of the settings file with conservative defaults. Nothing is sent to a real machine, and the sending program of the suite does not call it yet. A stream that goes to the end is still inconclusive, and exits with 1, when the program has no move: that is not a pass. A reference point outside the measured area is refused before anything is sent: `stream` exits with 1 and keeps nothing (`--out` is not written and `--json` prints no report) unless `--allow-reference-outside` is given; with it the run goes on and is inconclusive, with 2. A corrected coordinate beyond 1000000 mm stops the stream with the number of its line. `inconclusive-exit-zero = yes` in the settings file exits such a run with 0, and the output still says it.
 * **The start position:** `--start X,Y,Z` or `--start-report FILE` (a saved status report of GRBL or the answer to `M114` of Marlin, read with the readers of the controller crate of the suite) says where the tool stands when the program starts, instead of assuming 0 on every axis; the Z that a machine reports already carries the correction of the table, so the program's own Z is worked out from it. A machine that is moving or in alarm, or a report without the work offset, gives no place. Tried against the simulated GRBL of the suite, not a real machine.
 
 ## 🔒 Security & Safety
@@ -118,7 +119,10 @@ The library is `eh3d_autolevel` (`use eh3d_autolevel::...`); the command line is
 
 ```text
 eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
-eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 2 when it stops or is inconclusive
+eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
+eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in heightmaps/ of the branch autolevel/ of a .eh3d project
+eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps
+eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file
 eh3d-autolevel config                            every setting with its default, as a file
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
@@ -147,7 +151,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 344 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 338 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -178,17 +182,14 @@ EH3D-AUTOLEVEL/
 │   ├── stream.rs                                the emitter that levels line by line, its limits and a simulated machine
 │   ├── start.rs                                 the start position, read from a controller or a saved report
 │   ├── surface.rs                               a part of the logic
-│   ├── browse.rs                                the list of files of the window that opens a file
 │   ├── gui.rs                                   the window (egui, with the gui feature): draws the state and passes on what the person does
 │   ├── lang.rs                                  the words of the window in the eight languages
-│   ├── shot.rs                                  the picture mode of the window (--shot): its arguments, read and checked without a screen
-│   ├── viewport.rs                              zoom and pan of the picture, in plain numbers
 │   └── window.rs                                the state of the window without a screen: program, map, settings and export
 ├── tests/
 │   ├── fuzz.rs                                  fuzz tests with a fixed seed: damaged files, cuts and odd numbers
 │   ├── a_axis.rs                                tests of the correction of Z for the turn of the axis A, of its settings keys and of its options
 │   ├── arcs.rs                                  tests of the cutting of arcs, its tolerance and its settings
-│   ├── streaming.rs                             tests of the emitter: the safe stop, the limits and the command with the code 2
+│   ├── streaming.rs                             tests of the emitter: the safe stop, the limits and the command with the code 1
 │   ├── start_pos.rs                             tests of the start position read from a simulated machine and from reports
 │   ├── rotary_axes.rs                           tests of the axes B and C and the simulated machine that checks the depth below the table
 │   ├── autolevel.rs                             tests of the library and the command line
