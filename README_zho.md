@@ -192,7 +192,7 @@ EH3D-AUTOLEVEL/
 │   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
 │   ├── a_axis.rs                                A 轴转动的 Z 补偿及其设置键和选项的测试
 │   ├── arcs.rs                                  圆弧切分、容差及其设置的测试
-│   ├── streaming.rs                             发射器测试：安全停止、上限以及退出码 2 的命令
+│   ├── streaming.rs                             发射器测试：安全停止、上限以及退出码 1 的命令
 │   ├── start_pos.rs                             从模拟机器和报告读取起始位置的测试
 │   ├── rotary_axes.rs                           B 轴和 C 轴以及检查工作台下深度的模拟机床的测试
 │   ├── autolevel.rs                             库和命令行的测试

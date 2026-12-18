@@ -271,14 +271,14 @@
         {
           "name": "streaming.rs",
           "desc": {
-            "en": "tests of the emitter: the safe stop, the limits and the command with the code 2",
-            "es": "pruebas del emisor: la parada segura, los límites y la orden con el código 2",
-            "de": "Tests des Senders: sicherer Halt, Grenzen und der Befehl mit Code 2",
-            "fr": "tests de l'émetteur : l'arrêt sûr, les limites et la commande avec le code 2",
-            "it": "test dell'emettitore: l'arresto sicuro, i limiti e il comando con il codice 2",
-            "ja": "エミッタのテスト：安全停止、上限、終了コード 2 のコマンド",
-            "zh": "发射器测试：安全停止、上限以及退出码 2 的命令",
-            "pt": "testes do emissor: a paragem segura, os limites e o comando com o código 2"
+            "en": "tests of the emitter: the safe stop, the limits and the command with the code 1",
+            "es": "pruebas del emisor: la parada segura, los límites y la orden con el código 1",
+            "de": "Tests des Senders: sicherer Halt, Grenzen und der Befehl mit Code 1",
+            "fr": "tests de l'émetteur : l'arrêt sûr, les limites et la commande avec le code 1",
+            "it": "test dell'emettitore: l'arresto sicuro, i limiti e il comando con il codice 1",
+            "ja": "エミッタのテスト：安全停止、上限、終了コード 1 のコマンド",
+            "zh": "发射器测试：安全停止、上限以及退出码 1 的命令",
+            "pt": "testes do emissor: a paragem segura, os limites e o comando com o código 1"
           }
         },
         {
