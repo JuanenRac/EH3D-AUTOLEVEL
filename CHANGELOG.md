@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The third-party notices list every dependency of this version again.
+
 ## [0.1.9] - Nothing is written from a doubtful height map, and the correction has limits
 
 - The README files in the eight languages count the 338 tests that `cargo test --all-targets` runs, after the window moved to the shared kits.
