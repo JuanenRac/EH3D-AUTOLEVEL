@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.9] - Nothing is written from a doubtful height map, and the correction has limits
+
 - The README files in the eight languages count the 338 tests that `cargo test --all-targets` runs, after the window moved to the shared kits.
 
 - **The exit codes follow the one convention of the suite (changes exit codes):** a `stream` that stops, or that could not verify part of the job, now ends with 1, it was 2, like the refusal of a reference point outside the measured area and of a doubtful height map, so every check that is not passed has one code; a wrong use (an unknown command, option or setting, a value that does not make sense or something a command needs that is missing) now ends with 2, it was 1; a failure of the work (a map or a program that cannot be read) stays 1. A script that tests for 2 must be changed. The help, the settings example, the README files in the eight languages, the requirements and the tests say and check the new codes. Checked with the tests of the command line only; nothing was sent to a machine.
