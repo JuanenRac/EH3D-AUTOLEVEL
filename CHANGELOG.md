@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The README now starts with the name and e-mail of the author.
+
 - The third-party notices list every dependency of this version again.
 
 ## [0.1.9] - Nothing is written from a doubtful height map, and the correction has limits
