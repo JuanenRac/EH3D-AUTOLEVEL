@@ -121,7 +121,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
 
 ## 🔌 Schnittstellen
 
-Die Bibliothek ist `eh3d_autolevel` (`use eh3d_autolevel::...`); die Kommandozeile ist `eh3d-autolevel`. Die Befehle sind diese; jeder gibt sein Ergebnis auf der Standardausgabe aus und meldet einen Fehler auf der Fehlerausgabe mit einem Exit-Code ungleich null. Es gibt keinen Netzwerkzugriff.
+Die Bibliothek ist `eh3d_autolevel` (`use eh3d_autolevel::...`); die Kommandozeile ist `eh3d-autolevel`. Die Befehle sind diese; jeder gibt sein Ergebnis auf der Standardausgabe aus und meldet einen Fehler auf der Fehlerausgabe mit einem Exit-Code ungleich null. Nichts geht über das Netzwerk, außer der Servermodus wird verlangt (siehe Konfiguration).
 
 ```text
 eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
@@ -133,6 +133,8 @@ eh3d-autolevel config                            every setting with its default,
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
 eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui); with no arguments it opens
+eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server and what it answers
+eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 ```
 
 ## ⚙️ Konfiguration
@@ -182,7 +184,7 @@ EH3D-AUTOLEVEL/
 │   ├── lib.rs                                   die Bibliothek: was jeder Befehl nutzt
 │   ├── main.rs                                  die Kommandozeile
 │   ├── cli_args.rs                              die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug
-│   ├── config.rs                                die Einstellungsdatei: die Dezimalstellen der Koordinaten und die Zeilengrenze des nivellierten Programms
+│   ├── config.rs                                die Einstellungsdatei: die Dezimalstellen und das Zeilenlimit des Programms
 │   ├── gcode.rs                                 ein Teil der Logik
 │   ├── arcs.rs                                  Bögen (G2, G3) in gerade Stücke innerhalb einer Toleranz geschnitten
 │   ├── stream.rs                                der Sender, der zeilenweise nivelliert, seine Grenzen und eine simulierte Maschine
@@ -190,14 +192,17 @@ EH3D-AUTOLEVEL/
 │   ├── surface.rs                               ein Teil der Logik
 │   ├── gui.rs                                   das Fenster (egui, mit dem Feature gui): zeichnet den Zustand und gibt weiter, was die Person tut
 │   ├── lang.rs                                  die Wörter des Fensters in den acht Sprachen
-│   └── window.rs                                der Zustand des Fensters ohne Bildschirm: Programm, Karte, Einstellungen, Export
+│   ├── window.rs                                der Zustand des Fensters ohne Bildschirm: Programm, Karte, Einstellungen, Export
+│   ├── apply_limits.rs                          die Grenzen, die `apply` vor dem Schreiben einhält: die größte Korrektur von Z
+│   ├── eh3dfile.rs                              das .eh3d-Projekt: die Höhenkarten eines Tisches im Zweig autolevel/
+│   └── server.rs                                der Servermodus: das Ergebnis des Programms wird als Artefakt auf dem EH3D-Server abgelegt
 ├── tests/
 │   ├── fuzz.rs                                  Tests mit festem Startwert: beschädigte Dateien, Abschnitte und seltsame Zahlen
-│   ├── a_axis.rs                                Tests der Z-Korrektur für die Drehung der Achse A, ihrer Einstellungsschlüssel und ihrer Optionen
+│   ├── a_axis.rs                                Tests der Z-Korrektur für die Achse A, ihrer Schlüssel und Optionen
 │   ├── arcs.rs                                  Tests des Schneidens von Bögen, ihrer Toleranz und ihrer Einstellungen
 │   ├── streaming.rs                             Tests des Senders: sicherer Halt, Grenzen und der Befehl mit Code 1
 │   ├── start_pos.rs                             Tests der Startposition aus einer simulierten Maschine und aus Berichten
-│   ├── rotary_axes.rs                           Tests der Achsen B und C und der simulierten Maschine, die die Tiefe unter dem Tisch prüft
+│   ├── rotary_axes.rs                           Tests der Achsen B und C und der simulierten Maschine, die die Tiefe prüft
 │   ├── autolevel.rs                             Tests von Bibliothek und Kommandozeile
 │   ├── decimals.rs                              Tests der Dezimalstellen der Koordinaten und der Einstellungsdatei
 │   ├── dry_run.rs                               Tests von --dry-run: zählt dasselbe und schreibt nichts
@@ -206,8 +211,21 @@ EH3D-AUTOLEVEL/
 │   ├── strict.rs                                Tests der Markierung eines nivellierten Programms und der strengen Kommandozeile
 │   ├── window_cli.rs                            Tests, dass ein Build ohne das Feature gui eine reine Kommandozeile bleibt
 │   ├── warn_shift.rs                            Tests der Warnung bei einer Z-Korrektur über einer Grenze und ihres Einstellungsschlüssels
-│   ├── reqs.rs                                  Tests des Anforderungsregisters: jede nennt einen vorhandenen Test und einen passenden Stand
-│   └── zero.rs                                  der mit ISOCAM gemeinsame Nullpunkt und keine zweite Korrektur
+│   ├── reqs.rs                                  Tests des Anforderungsregisters
+│   ├── zero.rs                                  der mit ISOCAM gemeinsame Nullpunkt und keine zweite Korrektur
+│   ├── apply_limits.rs                          Tests der Grenzen von `apply`: eine abgerutschte Sonde und ein zu großer Z-Weg
+│   ├── behaviour.rs                             Tests an der genauen Grenze jeder Regel: G-Code-Wörter, Koordinaten, die Achse A
+│   ├── edge_cases.rs                            Tests von Grenzfällen: eine Karte ohne Breite oder Höhe, riesige Höhen, seltsame Programme
+│   ├── generated_gcode.rs                       Tests, die den geschriebenen G-Code zurücklesen und streng durchlaufen
+│   ├── map_checks.rs                            Tests der Prüfungen der Höhenkarte: zweifelhafte Messwerte, Rauheit
+│   ├── more.rs                                  weitere Tests: die Markierung eines nivellierten Programms und die bikubische Fläche
+│   ├── outside.rs                               Tests, dass ein Programm außerhalb der gemessenen Fläche gezählt und gemeldet wird
+│   ├── private_corpus.rs                        Tests der Leser mit einer privaten Sammlung von Beispieldateien
+│   ├── probe_session.rs                         Tests einer Messsitzung gegen einen Zwilling des Sondenknotens, mit seinen Fehlern
+│   ├── project_maps.rs                          Tests der Höhenkarten in einem `.eh3d`-Projekt: nur in autolevel/, geprüft
+│   ├── read_limit.rs                            Tests des Größenlimits der Dateien, die die Kommandozeile liest
+│   ├── stream_reference.rs                      Tests, dass `stream` einen Bezugspunkt außerhalb der gemessenen Fläche ablehnt
+│   └── unknown_axis.rs                          Tests einer Bewegung ohne noch nicht gesetzte Achse: als 0 genommen oder abgelehnt
 ├── examples/
 │   ├── autolevel.cfg                            die Einstellungsdatei mit jeder Einstellung und ihrem Standardwert
 │   ├── sample.nc                                ein Beispiel zum Ausprobieren
@@ -219,7 +237,8 @@ EH3D-AUTOLEVEL/
 │   ├── STATUS.md                                was es gibt, was fehlt und was offen ist
 │   ├── a-axis-compensation.md                   die Formel der Z-Korrektur für die Drehung der Achse A, mit berechneten Werten
 │   ├── architecture.json                        Daten des Architektur-Bildes
-│   └── structure.json                           Daten des Struktur-Bildes
+│   ├── structure.json                           Daten des Struktur-Bildes
+│   └── THIRD_PARTY_NOTICES                      die Hinweise zu Drittanbietern: die Crates, mit denen das Programm gebaut wird, und ihre Lizenzen
 ├── tools/                                       CI-Prüfung, README-Prüfung und die Bildwerkzeuge
 ├── images/                                      Banner und die Bilder von Architektur und Repository-Struktur
 ├── .github/                                     CI- und Release-Workflows, Vorlagen für Issues und Pull Requests
@@ -269,6 +288,7 @@ README und Texte gibt es auf Englisch, Spanisch, Französisch, Italienisch, Deut
 * [Noch nicht](docs/NOT_YET.md): gute Ideen, die in dieser Version fehlen.
 * [Regeln für Änderungen am Repository](AGENTS.md): die Regeln für alle, die das Repository ändern.
 * [Architektur- und Strukturdaten](docs/architecture.json): die Daten, aus denen die beiden Bilder gezeichnet werden.
+* [Hinweise zu Drittanbietern](docs/THIRD_PARTY_NOTICES): die Crates, mit denen das Programm gebaut wird, ihre Lizenzen und Urheberrechtshinweise.
 
 ## 🤝 Mitwirken und Community
 

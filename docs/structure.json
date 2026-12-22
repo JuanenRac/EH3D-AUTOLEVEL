@@ -69,14 +69,14 @@
         {
           "name": "config.rs",
           "desc": {
-            "en": "the settings file: the decimals of the coordinates and the limit of lines of the levelled program",
-            "es": "el fichero de ajustes: los decimales de las coordenadas y el límite de líneas del programa nivelado",
-            "de": "die Einstellungsdatei: die Dezimalstellen der Koordinaten und die Zeilengrenze des nivellierten Programms",
-            "fr": "le fichier de réglages : les décimales des coordonnées et la limite de lignes du programme nivelé",
-            "it": "il file delle impostazioni: i decimali delle coordinate e il limite di righe del programma livellato",
-            "ja": "設定ファイル：補正後プログラムの座標の小数桁数と行数の上限",
-            "zh": "设置文件：校平后程序坐标的小数位数和行数上限",
-            "pt": "o ficheiro de definições: as casas decimais das coordenadas e o limite de linhas do programa nivelado"
+            "en": "the settings file: the decimals and the limit of lines of the program",
+            "es": "el fichero de ajustes: los decimales y el límite de líneas del programa",
+            "de": "die Einstellungsdatei: die Dezimalstellen und das Zeilenlimit des Programms",
+            "fr": "le fichier de réglages : les décimales et la limite de lignes du programme",
+            "it": "il file delle impostazioni: i decimali e il limite di righe del programma",
+            "ja": "設定ファイル：小数桁数とプログラムの行数上限",
+            "zh": "设置文件：小数位数和程序的行数上限",
+            "pt": "o ficheiro de definições: as casas decimais e o limite de linhas do programa"
           }
         },
         {
@@ -182,6 +182,45 @@
             "zh": "不需要屏幕的窗口状态：程序、高度图、设置和导出",
             "pt": "o estado da janela sem ecrã: programa, mapa, definições e exportação"
           }
+        },
+        {
+          "name": "apply_limits.rs",
+          "desc": {
+            "en": "the limits `apply` keeps before a levelled program is written: the largest correction of Z",
+            "es": "los límites que `apply` mantiene antes de escribir un programa nivelado: la mayor corrección de Z",
+            "de": "die Grenzen, die `apply` vor dem Schreiben einhält: die größte Korrektur von Z",
+            "fr": "les limites que `apply` garde avant d'écrire un programme nivelé : la plus grande correction de Z",
+            "it": "i limiti che `apply` rispetta prima di scrivere un programma livellato: la correzione massima di Z",
+            "ja": "`apply` が補正済みプログラムを書く前に守る上限：Z の最大補正量",
+            "zh": "`apply` 在写出已调平程序前遵守的限制：Z 的最大修正量",
+            "pt": "os limites que `apply` respeita antes de escrever um programa nivelado: a maior correção de Z"
+          }
+        },
+        {
+          "name": "eh3dfile.rs",
+          "desc": {
+            "en": "the .eh3d project: the height maps of a table kept in the branch autolevel/",
+            "es": "el proyecto .eh3d: los mapas de altura de una mesa guardados en la rama autolevel/",
+            "de": "das .eh3d-Projekt: die Höhenkarten eines Tisches im Zweig autolevel/",
+            "fr": "le projet .eh3d : les cartes de hauteur d'une table gardées dans la branche autolevel/",
+            "it": "il progetto .eh3d: le mappe di altezza di un piano conservate nel ramo autolevel/",
+            "ja": ".eh3d プロジェクト：テーブルの高さマップをブランチ autolevel/ に保存",
+            "zh": ".eh3d 项目：工作台高度图保存在分支 autolevel/ 中",
+            "pt": "o projeto .eh3d: os mapas de altura de uma mesa guardados no ramo autolevel/"
+          }
+        },
+        {
+          "name": "server.rs",
+          "desc": {
+            "en": "the server mode: the result of the program kept on the EH3D server as an artifact",
+            "es": "el modo servidor: el resultado del programa guardado en el servidor EH3D como artefacto",
+            "de": "der Servermodus: das Ergebnis des Programms wird als Artefakt auf dem EH3D-Server abgelegt",
+            "fr": "le mode serveur : le résultat du programme conservé sur le serveur EH3D comme artefact",
+            "it": "la modalità server: il risultato del programma conservato sul server EH3D come artefatto",
+            "ja": "サーバーモード：プログラムの結果を成果物として EH3D サーバーに保存する",
+            "zh": "服务器模式：把程序的结果作为产物保存到 EH3D 服务器",
+            "pt": "o modo servidor: o resultado do programa guardado no servidor EH3D como artefacto"
+          }
         }
       ]
     },
@@ -206,14 +245,14 @@
         {
           "name": "a_axis.rs",
           "desc": {
-            "en": "tests of the correction of Z for the turn of the axis A, of its settings keys and of its options",
-            "es": "tests de la corrección de Z por el giro del eje A, de sus claves de ajustes y de sus opciones",
-            "de": "Tests der Z-Korrektur für die Drehung der Achse A, ihrer Einstellungsschlüssel und ihrer Optionen",
-            "fr": "tests de la correction de Z pour la rotation de l'axe A, de ses clés de réglages et de ses options",
-            "it": "test della correzione di Z per la rotazione dell'asse A, delle sue chiavi delle impostazioni e delle sue opzioni",
-            "ja": "A 軸の回転による Z 補正、その設定キーとオプションのテスト",
-            "zh": "A 轴转动的 Z 补偿及其设置键和选项的测试",
-            "pt": "testes da correção de Z pela rotação do eixo A, das suas chaves de definições e das suas opções"
+            "en": "tests of the correction of Z for the axis A, its keys and its options",
+            "es": "pruebas de la corrección de Z por el eje A, sus claves y sus opciones",
+            "de": "Tests der Z-Korrektur für die Achse A, ihrer Schlüssel und Optionen",
+            "fr": "tests de la correction de Z pour l'axe A, ses clés et ses options",
+            "it": "test della correzione di Z per l'asse A, delle sue chiavi e opzioni",
+            "ja": "A 軸による Z 補正、そのキーとオプションのテスト",
+            "zh": "A 轴的 Z 修正、其键和选项的测试",
+            "pt": "testes da correção de Z pelo eixo A, das suas chaves e opções"
           }
         },
         {
@@ -258,14 +297,14 @@
         {
           "name": "rotary_axes.rs",
           "desc": {
-            "en": "tests of the axes B and C and the simulated machine that checks the depth below the table",
-            "es": "pruebas de los ejes B y C y de la máquina simulada que comprueba la profundidad bajo la mesa",
-            "de": "Tests der Achsen B und C und der simulierten Maschine, die die Tiefe unter dem Tisch prüft",
-            "fr": "tests des axes B et C et de la machine simulée qui vérifie la profondeur sous la table",
-            "it": "test degli assi B e C e della macchina simulata che verifica la profondità sotto il piano",
-            "ja": "B軸・C軸と、テーブル下の深さを確認するシミュレート機械のテスト",
-            "zh": "B 轴和 C 轴以及检查工作台下深度的模拟机床的测试",
-            "pt": "testes dos eixos B e C e da máquina simulada que verifica a profundidade abaixo da mesa"
+            "en": "tests of the axes B and C and the simulated machine that checks the depth",
+            "es": "pruebas de los ejes B y C y de la máquina simulada que comprueba la profundidad",
+            "de": "Tests der Achsen B und C und der simulierten Maschine, die die Tiefe prüft",
+            "fr": "tests des axes B et C et de la machine simulée qui contrôle la profondeur",
+            "it": "test degli assi B e C e della macchina simulata che controlla la profondità",
+            "ja": "B 軸と C 軸、および深さを確認するシミュレーションマシンのテスト",
+            "zh": "B、C 轴以及检查深度的模拟机器的测试",
+            "pt": "testes dos eixos B e C e da máquina simulada que verifica a profundidade"
           }
         },
         {
@@ -375,14 +414,14 @@
         {
           "name": "reqs.rs",
           "desc": {
-            "en": "tests of the register of requirements: each names a test that exists and a state that agrees",
-            "es": "pruebas del registro de requisitos: cada uno nombra una prueba que existe y un estado coherente",
-            "de": "Tests des Anforderungsregisters: jede nennt einen vorhandenen Test und einen passenden Stand",
-            "fr": "tests du registre des exigences : chacune nomme un test existant et un état cohérent",
-            "it": "test del registro dei requisiti: ognuno nomina un test esistente e uno stato coerente",
-            "ja": "要件一覧のテスト：各要件は実在するテストと整合する状態を示す",
-            "zh": "需求登记表的测试：每项都指明存在的测试和一致的状态",
-            "pt": "testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente"
+            "en": "tests of the register of requirements",
+            "es": "pruebas del registro de requisitos",
+            "de": "Tests des Anforderungsregisters",
+            "fr": "tests du registre des exigences",
+            "it": "test del registro dei requisiti",
+            "ja": "要件レジスターのテスト",
+            "zh": "需求登记册的测试",
+            "pt": "testes do registo de requisitos"
           }
         },
         {
@@ -396,6 +435,175 @@
             "ja": "ISOCAM と共通のゼロ点と二重補正の拒否",
             "zh": "与 ISOCAM 共用的零点，且不重复修正",
             "pt": "o zero comum com o ISOCAM e sem segundo nivelamento"
+          }
+        },
+        {
+          "name": "apply_limits.rs",
+          "desc": {
+            "en": "tests of the limits `apply` keeps: a probe that slipped and a Z that moves too far",
+            "es": "pruebas de los límites de `apply`: una sonda que resbaló y una Z que se mueve demasiado",
+            "de": "Tests der Grenzen von `apply`: eine abgerutschte Sonde und ein zu großer Z-Weg",
+            "fr": "tests des limites de `apply` : une sonde qui a glissé et un Z qui bouge trop",
+            "it": "test dei limiti di `apply`: una sonda scivolata e una Z che si sposta troppo",
+            "ja": "`apply` の上限のテスト：滑ったプローブと大きすぎる Z の移動",
+            "zh": "`apply` 限制的测试：探针打滑和 Z 移动过大",
+            "pt": "testes dos limites de `apply`: uma sonda que escorregou e um Z que se move demasiado"
+          }
+        },
+        {
+          "name": "behaviour.rs",
+          "desc": {
+            "en": "tests at the exact edge of each rule: G-code words, coordinates, the axis A",
+            "es": "pruebas en el borde exacto de cada regla: palabras de G-code, coordenadas, el eje A",
+            "de": "Tests an der genauen Grenze jeder Regel: G-Code-Wörter, Koordinaten, die Achse A",
+            "fr": "tests au bord exact de chaque règle : mots de G-code, coordonnées, l'axe A",
+            "it": "test al limite esatto di ogni regola: parole di G-code, coordinate, l'asse A",
+            "ja": "各規則の境界でのテスト：G-code のワード、座標、A 軸",
+            "zh": "每条规则边界处的测试：G-code 字、坐标、A 轴",
+            "pt": "testes no limite exato de cada regra: palavras de G-code, coordenadas, o eixo A"
+          }
+        },
+        {
+          "name": "edge_cases.rs",
+          "desc": {
+            "en": "tests of edge cases: a map with no width or height, huge heights, odd programs",
+            "es": "pruebas de casos límite: un mapa sin ancho o alto, alturas enormes, programas raros",
+            "de": "Tests von Grenzfällen: eine Karte ohne Breite oder Höhe, riesige Höhen, seltsame Programme",
+            "fr": "tests de cas limites : une carte sans largeur ni hauteur, hauteurs énormes, programmes étranges",
+            "it": "test di casi limite: una mappa senza larghezza o altezza, altezze enormi, programmi strani",
+            "ja": "境界ケースのテスト：幅や高さのないマップ、巨大な高さ、変なプログラム",
+            "zh": "边界情况的测试：没有宽或高的地图、巨大的高度、怪异的程序",
+            "pt": "testes de casos limite: um mapa sem largura ou altura, alturas enormes, programas estranhos"
+          }
+        },
+        {
+          "name": "generated_gcode.rs",
+          "desc": {
+            "en": "tests that read the written G-code back and walk it strictly",
+            "es": "pruebas que leen de vuelta el G-code escrito y lo recorren con rigor",
+            "de": "Tests, die den geschriebenen G-Code zurücklesen und streng durchlaufen",
+            "fr": "tests qui relisent le G-code écrit et le parcourent strictement",
+            "it": "test che rileggono il G-code scritto e lo percorrono in modo rigoroso",
+            "ja": "書き出した G-code を読み戻し、厳密にたどるテスト",
+            "zh": "读回写出的 G-code 并严格走一遍的测试",
+            "pt": "testes que leem de volta o G-code escrito e o percorrem com rigor"
+          }
+        },
+        {
+          "name": "map_checks.rs",
+          "desc": {
+            "en": "tests of the checks of the height map: doubtful readings, roughness",
+            "es": "pruebas de las comprobaciones del mapa de alturas: lecturas dudosas, rugosidad",
+            "de": "Tests der Prüfungen der Höhenkarte: zweifelhafte Messwerte, Rauheit",
+            "fr": "tests des contrôles de la carte de hauteur : lectures douteuses, rugosité",
+            "it": "test dei controlli della mappa di altezza: letture dubbie, rugosità",
+            "ja": "高さマップのチェックのテスト：疑わしい測定値、粗さ",
+            "zh": "高度图检查的测试：可疑读数、粗糙度",
+            "pt": "testes das verificações do mapa de alturas: leituras duvidosas, rugosidade"
+          }
+        },
+        {
+          "name": "more.rs",
+          "desc": {
+            "en": "more tests: the mark of a levelled program and the bicubic surface",
+            "es": "más pruebas: la marca de un programa nivelado y la superficie bicúbica",
+            "de": "weitere Tests: die Markierung eines nivellierten Programms und die bikubische Fläche",
+            "fr": "autres tests : la marque d'un programme nivelé et la surface bicubique",
+            "it": "altri test: il marchio di un programma livellato e la superficie bicubica",
+            "ja": "追加のテスト：補正済みプログラムの印とバイキュービック面",
+            "zh": "更多测试：已调平程序的标记和双三次曲面",
+            "pt": "mais testes: a marca de um programa nivelado e a superfície bicúbica"
+          }
+        },
+        {
+          "name": "outside.rs",
+          "desc": {
+            "en": "tests that a program outside the measured area is counted and warned",
+            "es": "pruebas de que un programa fuera del área medida se cuenta y se avisa",
+            "de": "Tests, dass ein Programm außerhalb der gemessenen Fläche gezählt und gemeldet wird",
+            "fr": "tests qu'un programme hors de la zone mesurée est compté et signalé",
+            "it": "test che un programma fuori dall'area misurata sia contato e segnalato",
+            "ja": "測定範囲外のプログラムが数えられ警告されることのテスト",
+            "zh": "测量区域之外的程序会被计数并给出警告的测试",
+            "pt": "testes de que um programa fora da área medida é contado e avisado"
+          }
+        },
+        {
+          "name": "private_corpus.rs",
+          "desc": {
+            "en": "tests of the readers against a private collection of sample files",
+            "es": "pruebas de los lectores con una colección privada de ficheros de muestra",
+            "de": "Tests der Leser mit einer privaten Sammlung von Beispieldateien",
+            "fr": "tests des lecteurs sur une collection privée de fichiers d'exemple",
+            "it": "test dei lettori su una raccolta privata di file di esempio",
+            "ja": "非公開のサンプルファイル集に対するリーダーのテスト",
+            "zh": "针对私有样本文件集的读取器测试",
+            "pt": "testes dos leitores sobre uma coleção privada de ficheiros de amostra"
+          }
+        },
+        {
+          "name": "probe_session.rs",
+          "desc": {
+            "en": "tests of a probing session against a twin of the probe node, with its faults",
+            "es": "pruebas de una sesión de sondeo contra un gemelo del nodo sonda, con sus fallos",
+            "de": "Tests einer Messsitzung gegen einen Zwilling des Sondenknotens, mit seinen Fehlern",
+            "fr": "tests d'une session de palpage contre un jumeau du nœud sonde, avec ses défauts",
+            "it": "test di una sessione di sondaggio contro un gemello del nodo sonda, con i suoi guasti",
+            "ja": "プローブノードのツインを使う測定セッションのテスト（故障を含む）",
+            "zh": "对探针节点孪生体进行探测会话的测试，含各种故障",
+            "pt": "testes de uma sessão de apalpação contra um gémeo do nó da sonda, com as suas falhas"
+          }
+        },
+        {
+          "name": "project_maps.rs",
+          "desc": {
+            "en": "tests of the height maps inside a `.eh3d` project: kept in autolevel/ only, checked",
+            "es": "pruebas de los mapas de altura dentro de un proyecto `.eh3d`: solo en autolevel/, comprobados",
+            "de": "Tests der Höhenkarten in einem `.eh3d`-Projekt: nur in autolevel/, geprüft",
+            "fr": "tests des cartes de hauteur dans un projet `.eh3d` : seulement dans autolevel/, contrôlées",
+            "it": "test delle mappe di altezza in un progetto `.eh3d`: solo in autolevel/, controllate",
+            "ja": "`.eh3d` プロジェクト内の高さマップのテスト：autolevel/ のみに保存し、検査する",
+            "zh": "`.eh3d` 项目内高度图的测试：只保存在 autolevel/ 中并经过检查",
+            "pt": "testes dos mapas de altura num projeto `.eh3d`: só em autolevel/, verificados"
+          }
+        },
+        {
+          "name": "read_limit.rs",
+          "desc": {
+            "en": "tests of the size limit of the files the command line reads",
+            "es": "pruebas del límite de tamaño de los ficheros que lee la línea de comandos",
+            "de": "Tests des Größenlimits der Dateien, die die Kommandozeile liest",
+            "fr": "tests de la limite de taille des fichiers lus par la ligne de commande",
+            "it": "test del limite di dimensione dei file letti dalla riga di comando",
+            "ja": "コマンドラインが読むファイルのサイズ上限のテスト",
+            "zh": "命令行读取文件的大小限制的测试",
+            "pt": "testes do limite de tamanho dos ficheiros que a linha de comandos lê"
+          }
+        },
+        {
+          "name": "stream_reference.rs",
+          "desc": {
+            "en": "tests that `stream` refuses a reference point outside the measured area",
+            "es": "pruebas de que `stream` rechaza un punto de referencia fuera del área medida",
+            "de": "Tests, dass `stream` einen Bezugspunkt außerhalb der gemessenen Fläche ablehnt",
+            "fr": "tests que `stream` refuse un point de référence hors de la zone mesurée",
+            "it": "test che `stream` rifiuti un punto di riferimento fuori dall'area misurata",
+            "ja": "`stream` が測定範囲外の基準点を拒否することのテスト",
+            "zh": "`stream` 拒绝测量区域之外参考点的测试",
+            "pt": "testes de que `stream` recusa um ponto de referência fora da área medida"
+          }
+        },
+        {
+          "name": "unknown_axis.rs",
+          "desc": {
+            "en": "tests of a move that leaves out an axis not set yet: taken as 0 or refused",
+            "es": "pruebas de un movimiento que omite un eje aún no fijado: tomado como 0 o rechazado",
+            "de": "Tests einer Bewegung ohne noch nicht gesetzte Achse: als 0 genommen oder abgelehnt",
+            "fr": "tests d'un mouvement qui omet un axe pas encore fixé : pris comme 0 ou refusé",
+            "it": "test di un movimento che omette un asse non ancora impostato: preso come 0 o rifiutato",
+            "ja": "未設定の軸を省く移動のテスト：0 とみなすか拒否する",
+            "zh": "省略了尚未设定的轴的移动的测试：按 0 处理或拒绝",
+            "pt": "testes de um movimento que omite um eixo ainda não definido: tomado como 0 ou recusado"
           }
         }
       ]
@@ -540,6 +748,19 @@
             "ja": "構成図のデータ",
             "zh": "结构图数据",
             "pt": "dados da imagem de Estrutura"
+          }
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES",
+          "desc": {
+            "en": "the third-party notices: the crates the program is built with and their licences",
+            "es": "los avisos de terceros: las bibliotecas con las que se compila el programa y sus licencias",
+            "de": "die Hinweise zu Drittanbietern: die Crates, mit denen das Programm gebaut wird, und ihre Lizenzen",
+            "fr": "les mentions des tiers : les crates avec lesquelles le programme est construit et leurs licences",
+            "it": "gli avvisi di terze parti: i crate con cui è costruito il programma e le loro licenze",
+            "ja": "サードパーティの通知：プログラムのビルドに使うクレートとそのライセンス",
+            "zh": "第三方声明：构建程序所用的 crate 及其许可证",
+            "pt": "os avisos de terceiros: os crates com que o programa é compilado e as suas licenças"
           }
         }
       ]

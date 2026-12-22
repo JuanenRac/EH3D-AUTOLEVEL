@@ -10,6 +10,10 @@ All notable changes to this project are documented here.
 
 - The third-party notices list every dependency of this version again.
 
+- The Interfaces section of the README files lists the `server` and `gui --shot` commands, and the README files say that nothing goes over the network unless the server mode is asked for.
+
+- The Repository Structure (text tree and picture) lists the server, project and limits modules, the third-party notices and every test file, and the README files link the third-party notices.
+
 ## [0.1.9] - Nothing is written from a doubtful height map, and the correction has limits
 
 - The README files in the eight languages count the 338 tests that `cargo test --all-targets` runs, after the window moved to the shared kits.

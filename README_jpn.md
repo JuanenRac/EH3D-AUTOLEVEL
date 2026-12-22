@@ -121,7 +121,7 @@ EH3D-AUTOLEVEL は EH3D Fabrication Suite のプログラムの一つです。�
 
 ## 🔌 インターフェース
 
-ライブラリは `eh3d_autolevel`（`use eh3d_autolevel::...`）、コマンドラインは `eh3d-autolevel` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。ネットワークアクセスはありません。
+ライブラリは `eh3d_autolevel`（`use eh3d_autolevel::...`）、コマンドラインは `eh3d-autolevel` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。サーバーモードを指定しない限り、ネットワークは使いません（「設定」の項を参照）。
 
 ```text
 eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
@@ -133,6 +133,8 @@ eh3d-autolevel config                            every setting with its default,
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
 eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui); with no arguments it opens
+eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server and what it answers
+eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 ```
 
 ## ⚙️ 設定
@@ -182,7 +184,7 @@ EH3D-AUTOLEVEL/
 │   ├── lib.rs                                   ライブラリ：各コマンドが使うもの
 │   ├── main.rs                                  コマンドライン
 │   ├── cli_args.rs                              コマンドライン引数：小さなツールすべてで同じファイル
-│   ├── config.rs                                設定ファイル：補正後プログラムの座標の小数桁数と行数の上限
+│   ├── config.rs                                設定ファイル：小数桁数とプログラムの行数上限
 │   ├── gcode.rs                                 ロジックの一部
 │   ├── arcs.rs                                  円弧（G2、G3）を許容差内の直線小片に分割
 │   ├── stream.rs                                1行ずつ補正するエミッタ、その上限、模擬機械
@@ -190,14 +192,17 @@ EH3D-AUTOLEVEL/
 │   ├── surface.rs                               ロジックの一部
 │   ├── gui.rs                                   ウィンドウ（egui、gui 機能）：状態を描き、操作を伝える
 │   ├── lang.rs                                  ウィンドウの文言（8言語）
-│   └── window.rs                                画面なしのウィンドウの状態：プログラム、マップ、設定、書き出し
+│   ├── window.rs                                画面なしのウィンドウの状態：プログラム、マップ、設定、書き出し
+│   ├── apply_limits.rs                          `apply` が補正済みプログラムを書く前に守る上限：Z の最大補正量
+│   ├── eh3dfile.rs                              .eh3d プロジェクト：テーブルの高さマップをブランチ autolevel/ に保存
+│   └── server.rs                                サーバーモード：プログラムの結果を成果物として EH3D サーバーに保存する
 ├── tests/
 │   ├── fuzz.rs                                  固定シードのテスト：壊れたファイル、途中切れ、異常な数値
-│   ├── a_axis.rs                                A 軸の回転による Z 補正、その設定キーとオプションのテスト
+│   ├── a_axis.rs                                A 軸による Z 補正、そのキーとオプションのテスト
 │   ├── arcs.rs                                  円弧の分割、その許容差、設定のテスト
 │   ├── streaming.rs                             エミッタのテスト：安全停止、上限、終了コード 1 のコマンド
 │   ├── start_pos.rs                             模擬機械と報告から読む開始位置のテスト
-│   ├── rotary_axes.rs                           B軸・C軸と、テーブル下の深さを確認するシミュレート機械のテスト
+│   ├── rotary_axes.rs                           B 軸と C 軸、および深さを確認するシミュレーションマシンのテスト
 │   ├── autolevel.rs                             ライブラリとコマンドラインのテスト
 │   ├── decimals.rs                              座標の小数桁数と設定ファイルのテスト
 │   ├── dry_run.rs                               --dry-runのテスト：同じ数を数え、何も書かない
@@ -206,8 +211,21 @@ EH3D-AUTOLEVEL/
 │   ├── strict.rs                                補正済みプログラムの印と厳密なコマンドラインのテスト
 │   ├── window_cli.rs                            gui 機能なしのビルドがコマンドラインのままであることのテスト
 │   ├── warn_shift.rs                            上限を超える Z 補正の警告とその設定キーのテスト
-│   ├── reqs.rs                                  要件一覧のテスト：各要件は実在するテストと整合する状態を示す
-│   └── zero.rs                                  ISOCAM と共通のゼロ点と二重補正の拒否
+│   ├── reqs.rs                                  要件レジスターのテスト
+│   ├── zero.rs                                  ISOCAM と共通のゼロ点と二重補正の拒否
+│   ├── apply_limits.rs                          `apply` の上限のテスト：滑ったプローブと大きすぎる Z の移動
+│   ├── behaviour.rs                             各規則の境界でのテスト：G-code のワード、座標、A 軸
+│   ├── edge_cases.rs                            境界ケースのテスト：幅や高さのないマップ、巨大な高さ、変なプログラム
+│   ├── generated_gcode.rs                       書き出した G-code を読み戻し、厳密にたどるテスト
+│   ├── map_checks.rs                            高さマップのチェックのテスト：疑わしい測定値、粗さ
+│   ├── more.rs                                  追加のテスト：補正済みプログラムの印とバイキュービック面
+│   ├── outside.rs                               測定範囲外のプログラムが数えられ警告されることのテスト
+│   ├── private_corpus.rs                        非公開のサンプルファイル集に対するリーダーのテスト
+│   ├── probe_session.rs                         プローブノードのツインを使う測定セッションのテスト（故障を含む）
+│   ├── project_maps.rs                          `.eh3d` プロジェクト内の高さマップのテスト：autolevel/ のみに保存し、検査する
+│   ├── read_limit.rs                            コマンドラインが読むファイルのサイズ上限のテスト
+│   ├── stream_reference.rs                      `stream` が測定範囲外の基準点を拒否することのテスト
+│   └── unknown_axis.rs                          未設定の軸を省く移動のテスト：0 とみなすか拒否する
 ├── examples/
 │   ├── autolevel.cfg                            すべての設定と既定値を載せた設定ファイル
 │   ├── sample.nc                                試すためのサンプル
@@ -219,7 +237,8 @@ EH3D-AUTOLEVEL/
 │   ├── STATUS.md                                存在するもの、足りないもの、未決のこと
 │   ├── a-axis-compensation.md                   A 軸の回転による Z 補正の式と計算例
 │   ├── architecture.json                        アーキテクチャ図のデータ
-│   └── structure.json                           構成図のデータ
+│   ├── structure.json                           構成図のデータ
+│   └── THIRD_PARTY_NOTICES                      サードパーティの通知：プログラムのビルドに使うクレートとそのライセンス
 ├── tools/                                       CI と README のチェック、図のツール
 ├── images/                                      バナーとアーキテクチャ・リポジトリ構成の図
 ├── .github/                                     CI とリリースのワークフロー、Issue と PR のテンプレート
@@ -269,6 +288,7 @@ README とテキストは、英語、スペイン語、フランス語、イタ�
 * [まだ対象外](docs/NOT_YET.md)： このバージョンに含めなかった良いアイデア。
 * [リポジトリ変更の規則](AGENTS.md)： リポジトリを変更する人のための規則。
 * [アーキテクチャと構成のデータ](docs/architecture.json)：2 枚の図を描くためのデータ。
+* [サードパーティの通知](docs/THIRD_PARTY_NOTICES)：プログラムのビルドに使うクレート、そのライセンスと著作権表示。
 
 ## 🤝 コントリビュートとコミュニティ
 
