@@ -121,7 +121,7 @@ EH3D-AUTOLEVEL 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 
 ## 🔌 接口
 
-库为 `eh3d_autolevel`（`use eh3d_autolevel::...`），命令行为 `eh3d-autolevel`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。没有网络访问。
+库为 `eh3d_autolevel`（`use eh3d_autolevel::...`），命令行为 `eh3d-autolevel`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。除非要求使用服务器模式（见“配置”一节），否则不会使用网络。
 
 ```text
 eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
@@ -133,6 +133,8 @@ eh3d-autolevel config                            every setting with its default,
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
 eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui); with no arguments it opens
+eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server and what it answers
+eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 ```
 
 ## ⚙️ 配置
@@ -182,7 +184,7 @@ EH3D-AUTOLEVEL/
 │   ├── lib.rs                                   库：每个命令所使用的部分
 │   ├── main.rs                                  命令行
 │   ├── cli_args.rs                              命令行参数：每个小工具中的同一个文件
-│   ├── config.rs                                设置文件：校平后程序坐标的小数位数和行数上限
+│   ├── config.rs                                设置文件：小数位数和程序的行数上限
 │   ├── gcode.rs                                 逻辑的一部分
 │   ├── arcs.rs                                  把圆弧（G2、G3）在容差内切成直线小段
 │   ├── stream.rs                                逐行调平的发射器、其上限和一台模拟机器
@@ -190,14 +192,17 @@ EH3D-AUTOLEVEL/
 │   ├── surface.rs                               逻辑的一部分
 │   ├── gui.rs                                   窗口（egui，gui 特性）：绘制状态并传递用户的操作
 │   ├── lang.rs                                  窗口的文字（八种语言）
-│   └── window.rs                                不需要屏幕的窗口状态：程序、高度图、设置和导出
+│   ├── window.rs                                不需要屏幕的窗口状态：程序、高度图、设置和导出
+│   ├── apply_limits.rs                          `apply` 在写出已调平程序前遵守的限制：Z 的最大修正量
+│   ├── eh3dfile.rs                              .eh3d 项目：工作台高度图保存在分支 autolevel/ 中
+│   └── server.rs                                服务器模式：把程序的结果作为产物保存到 EH3D 服务器
 ├── tests/
 │   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
-│   ├── a_axis.rs                                A 轴转动的 Z 补偿及其设置键和选项的测试
+│   ├── a_axis.rs                                A 轴的 Z 修正、其键和选项的测试
 │   ├── arcs.rs                                  圆弧切分、容差及其设置的测试
 │   ├── streaming.rs                             发射器测试：安全停止、上限以及退出码 1 的命令
 │   ├── start_pos.rs                             从模拟机器和报告读取起始位置的测试
-│   ├── rotary_axes.rs                           B 轴和 C 轴以及检查工作台下深度的模拟机床的测试
+│   ├── rotary_axes.rs                           B、C 轴以及检查深度的模拟机器的测试
 │   ├── autolevel.rs                             库和命令行的测试
 │   ├── decimals.rs                              坐标小数位数和设置文件的测试
 │   ├── dry_run.rs                               --dry-run 测试：计数相同且不写入任何内容
@@ -206,8 +211,21 @@ EH3D-AUTOLEVEL/
 │   ├── strict.rs                                已调平程序的标记和严格命令行的测试
 │   ├── window_cli.rs                            测试没有 gui 特性的构建仍然只是命令行
 │   ├── warn_shift.rs                            Z 修正量超过上限时的警告及其设置键的测试
-│   ├── reqs.rs                                  需求登记表的测试：每项都指明存在的测试和一致的状态
-│   └── zero.rs                                  与 ISOCAM 共用的零点，且不重复修正
+│   ├── reqs.rs                                  需求登记册的测试
+│   ├── zero.rs                                  与 ISOCAM 共用的零点，且不重复修正
+│   ├── apply_limits.rs                          `apply` 限制的测试：探针打滑和 Z 移动过大
+│   ├── behaviour.rs                             每条规则边界处的测试：G-code 字、坐标、A 轴
+│   ├── edge_cases.rs                            边界情况的测试：没有宽或高的地图、巨大的高度、怪异的程序
+│   ├── generated_gcode.rs                       读回写出的 G-code 并严格走一遍的测试
+│   ├── map_checks.rs                            高度图检查的测试：可疑读数、粗糙度
+│   ├── more.rs                                  更多测试：已调平程序的标记和双三次曲面
+│   ├── outside.rs                               测量区域之外的程序会被计数并给出警告的测试
+│   ├── private_corpus.rs                        针对私有样本文件集的读取器测试
+│   ├── probe_session.rs                         对探针节点孪生体进行探测会话的测试，含各种故障
+│   ├── project_maps.rs                          `.eh3d` 项目内高度图的测试：只保存在 autolevel/ 中并经过检查
+│   ├── read_limit.rs                            命令行读取文件的大小限制的测试
+│   ├── stream_reference.rs                      `stream` 拒绝测量区域之外参考点的测试
+│   └── unknown_axis.rs                          省略了尚未设定的轴的移动的测试：按 0 处理或拒绝
 ├── examples/
 │   ├── autolevel.cfg                            列出每项设置及其默认值的设置文件
 │   ├── sample.nc                                试用的示例
@@ -219,7 +237,8 @@ EH3D-AUTOLEVEL/
 │   ├── STATUS.md                                已有的、缺少的和仍未决定的
 │   ├── a-axis-compensation.md                   A 轴转动的 Z 补偿公式及计算示例
 │   ├── architecture.json                        架构图数据
-│   └── structure.json                           结构图数据
+│   ├── structure.json                           结构图数据
+│   └── THIRD_PARTY_NOTICES                      第三方声明：构建程序所用的 crate 及其许可证
 ├── tools/                                       CI 和 README 检查及绘图工具
 ├── images/                                      横幅图以及架构和仓库结构图片
 ├── .github/                                     CI 与发布工作流、Issue 和 PR 模板
@@ -269,6 +288,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 * [暂不包含](docs/NOT_YET.md)： 本版本暂不包含的好想法。
 * [修改仓库的规则](AGENTS.md)： 修改本仓库的人需要遵守的规则。
 * [架构与结构数据](docs/architecture.json)：绘制两张图所用的数据。
+* [第三方声明](docs/THIRD_PARTY_NOTICES)：构建程序所用的 crate、它们的许可证和版权声明。
 
 ## 🤝 参与贡献与社区
 
