@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **A threat model** (`docs/THREAT_MODEL.md`, linked from the README files in the eight languages and listed in the Repository Structure): what the program protects, what it does not trust, the entry points (the program and the map with their limits, what `apply` keeps before it writes, the arcs, the streaming emitter, the writing of the output, the project and the link to the server), the controls that stand and what stays open, among it that no machine has run a levelled program, that the program does not know where a machine stops and that the sending program does not call the emitter yet.
+
 ### Changed
 
 - **The workflows are checked by zizmor, as advice:** `.github/workflows/zizmor.yml` calls the shared reusable workflow, pinned by its full commit; only a finding of high severity fails the run, and everything from low severity up is listed in the summary of the run.
