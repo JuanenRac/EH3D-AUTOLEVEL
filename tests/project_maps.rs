@@ -135,7 +135,9 @@ fn a_doubtful_map_is_refused_unless_it_is_accepted_and_then_it_says_so() {
     let dir = scratch("doubtful");
     let path = project(&dir);
     let text = doubtful_text();
-    let why = save_map(&path, "bed", &text, 0.1, false).unwrap_err();
+    let why = save_map(&path, "bed", &text, 0.1, false)
+        .unwrap_err()
+        .to_string();
     assert!(why.contains("doubtful"), "{why}");
     assert!(list_maps(&path).unwrap().is_empty());
     let told = save_map(&path, "bed", &text, 0.1, true).unwrap();
@@ -149,7 +151,9 @@ fn a_doubtful_map_is_refused_unless_it_is_accepted_and_then_it_says_so() {
 fn a_project_that_is_not_there_is_not_created() {
     let dir = scratch("missing");
     let path = dir.join("nothing.eh3d");
-    let why = save_map(&path, "bed", &map_text(), 0.1, false).unwrap_err();
+    let why = save_map(&path, "bed", &map_text(), 0.1, false)
+        .unwrap_err()
+        .to_string();
     assert!(why.contains("no such project"), "{why}");
     assert!(!path.exists());
 }
@@ -158,7 +162,7 @@ fn a_project_that_is_not_there_is_not_created() {
 fn a_map_that_is_not_in_the_project_is_told() {
     let dir = scratch("absent");
     let path = project(&dir);
-    let why = read_map(&path, "bed").unwrap_err();
+    let why = read_map(&path, "bed").unwrap_err().to_string();
     assert!(why.contains("no map called bed.txt"), "{why}");
 }
 
@@ -170,7 +174,9 @@ fn the_project_keeps_a_limited_number_of_maps() {
     for i in 0..MAX_MAPS {
         save_map(&path, &format!("m{i}"), &tiny, 0.1, false).unwrap();
     }
-    let why = save_map(&path, "one-more", &tiny, 0.1, false).unwrap_err();
+    let why = save_map(&path, "one-more", &tiny, 0.1, false)
+        .unwrap_err()
+        .to_string();
     assert!(why.contains("the most there can be"), "{why}");
     // replacing one that is there is not adding
     save_map(&path, "m0", &tiny, 0.1, false).unwrap();

@@ -19,6 +19,8 @@ pub mod gcode;
 #[cfg(feature = "gui")]
 pub mod gui;
 pub mod lang;
+pub mod probe;
+pub mod report;
 pub mod server;
 pub mod start;
 pub mod stream;

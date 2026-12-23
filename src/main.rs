@@ -12,11 +12,14 @@ mod cli_args;
 use cli_args::{finish, flag, num, switch};
 use eh3d_autolevel::apply_limits::{self, ApplyLimits, Doubtful};
 use eh3d_autolevel::config;
+use eh3d_autolevel::eh3dfile::{self, MapError};
 use eh3d_autolevel::gcode::{
     a_axis_notice, b_axis_notice, correct, mark_with_header, outside_warning, realtime_warning,
     report_json, shift_warning, Options,
 };
 use eh3d_autolevel::lang::{fill, Lang, Msg};
+use eh3d_autolevel::probe::{self, Fault, SimProbe};
+use eh3d_autolevel::report::{self, json_text, Check};
 use eh3d_autolevel::server;
 use eh3d_autolevel::start;
 use eh3d_autolevel::stream::{send_program, SimMachine, StreamLimits};
@@ -29,14 +32,17 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the height map of the table
 
-  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
-  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
+  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--map-name NAME] [--json]
+  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--map-name NAME] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
   eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in the folder heightmaps/ of the branch autolevel/ of a .eh3d project (the project must exist)
   eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps, with the points measured of each
   eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file (never over the project)
+  eh3d-autolevel project remove-map PROJECT.eh3d NAME   takes a map out of the project
+  eh3d-autolevel check MAP.txt|PROJECT.eh3d [--map-name NAME] [--spike MM] [--report FILE] [--json]   validates a map (every point measured, no doubtful reading), or every map of a project; exit code 1 when one does not pass
+  eh3d-autolevel probe-sim OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--fault COL,ROW,no-contact|garbled|wrong-point|spike[,MM]] [--attempts N] [--stop-after N] [--resume] [--spike MM] [--report FILE] [--json]   a probing session on the simulated table; exit code 1 when the map does not pass
   eh3d-autolevel config                            every setting with its default, as a file
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
-  eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
+  eh3d-autolevel info MAP.txt [--spike MM] [--map-name NAME] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
   eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
   eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui): with no arguments, with files (a program, a map) or with gui it opens; the commands above never open it
   eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
@@ -57,6 +63,8 @@ A, B and C are interpolated like X and Y when a cutting move is cut in pieces.
 --start X,Y,Z says where the tool stands when the program starts (as the machine reports it, so with the correction of the table in Z); --start-report FILE reads it from a saved status report of GRBL or answer to M114 of Marlin. Without either the program is taken to start at 0 on every axis.
 stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 1 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine. stream refuses, as apply does, when the reference point (--ref) is outside the measured area: it ends with 1, says how far outside the point is and keeps nothing (--out is not written); --allow-reference-outside lets it run. A stream that does not stop is still inconclusive, and ends with 1, when the program has
 no move or, with that option, the reference point is outside the measured area; inconclusive-exit-zero = yes in the file of --config ends it with 0.
+Where apply, stream, info and check take MAP.txt they also take a PROJECT.eh3d: its only height map, or the one named with --map-name.
+probe-sim asks a simulated probe for every point, tries a point again up to --attempts times (3 by default, 1 to 10), measures each doubtful point once more and never writes over a file unless --resume is given, which carries on with a half measured map of the same grid. --fault happens once at its point (spike adds 1 mm unless MM says otherwise) and can be repeated; --stop-after N cuts the session after N readings. Nothing is read from a real probe.
 MAP.txt is the file that the probe of the suite writes (first line: levelling 1). Absolute millimetres; straight moves, and arcs when --arcs cut is given; G91 and G20 are refused with their line.";
 
 /// The text of a file given on the command line, with the same size limit as the window.
@@ -64,7 +72,27 @@ fn read_text(path: &str) -> Result<String, String> {
     read_limited(std::path::Path::new(path), MAX_FILE_BYTES)
 }
 
-fn load_map(path: &str) -> Result<HeightMap, String> {
+/// Whether a path names a project of the suite, by its extension.
+fn is_project(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("eh3d"))
+}
+
+fn map_error(e: MapError) -> String {
+    e.text(Lang::from_env())
+}
+
+/// The map a command works with: a file of the probe, or a map of a project (`name` when the project keeps more than one).
+fn load_map(path: &str, name: Option<&str>) -> Result<HeightMap, String> {
+    if is_project(path) {
+        return eh3dfile::map_of(std::path::Path::new(path), name)
+            .map(|(_, map)| map)
+            .map_err(map_error);
+    }
+    if name.is_some() {
+        return Err("--map-name: unexpected argument (see help): the map is not a project".into());
+    }
     HeightMap::from_text(&read_text(path)?).map_err(|e| format!("{path}: {e}"))
 }
 
@@ -212,6 +240,7 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
         opts.method = Method::Bicubic;
     }
     let out_path = flag(&mut args, "--out")?;
+    let map_name = flag(&mut args, "--map-name")?;
     let allow_reference_outside = switch(&mut args, "--allow-reference-outside");
     let json = switch(&mut args, "--json");
     if args.len() < 2 {
@@ -221,7 +250,7 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
     if let Some(path) = &out_path {
         never_over_an_input(path, &args[0], &args[1])?;
     }
-    let map = load_map(&args[0])?;
+    let map = load_map(&args[0], map_name.as_deref())?;
     let text = read_text(&args[1])?;
     let mut machine = SimMachine::new(&map, opts.reference, opts.method);
     let outcome = send_program(&text, &map, &opts, limits, &mut machine)?;
@@ -298,9 +327,8 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
 /// `project save-map`, `project maps` and `project load-map`: the height maps of a `.eh3d` project. Only the branch `autolevel/` of the project is written, and a map with a doubtful
 /// reading is not kept unless `--accept-doubtful` is given.
 fn project_command(mut args: Vec<String>) -> Result<(), String> {
-    use eh3d_autolevel::eh3dfile;
     if args.is_empty() {
-        return Err("project needs save-map, maps or load-map (see help)".into());
+        return Err("project needs save-map, maps, load-map or remove-map (see help)".into());
     }
     let sub = args.remove(0);
     match sub.as_str() {
@@ -317,18 +345,19 @@ fn project_command(mut args: Vec<String>) -> Result<(), String> {
                 _ => return Err("project save-map needs a project and a map".into()),
             };
             if same_file(project, map) {
-                return Err(format!("{map}: the map is the project"));
+                return Err(fill(Msg::MapIsProject.tr(Lang::from_env()), &[map]));
             }
             let text = read_text(map)?;
             let name = name.unwrap_or_else(|| file_name_of(map));
             let told =
-                eh3dfile::save_map(std::path::Path::new(project), &name, &text, spike, accept)?;
+                eh3dfile::save_map(std::path::Path::new(project), &name, &text, spike, accept)
+                    .map_err(map_error)?;
             for line in told {
                 eprintln!("note: {line}");
             }
             println!(
                 "{} kept in {}/{} of {project}",
-                eh3dfile::map_name(&name)?,
+                eh3dfile::map_name(&name).map_err(map_error)?,
                 eh3dfile::KIT.branch,
                 eh3dfile::MAPS_DIR
             );
@@ -338,7 +367,7 @@ fn project_command(mut args: Vec<String>) -> Result<(), String> {
             let json = switch(&mut args, "--json");
             finish(&args, 1)?;
             let project = args.first().ok_or("project maps needs a project")?;
-            let maps = eh3dfile::list_maps(std::path::Path::new(project))?;
+            let maps = eh3dfile::list_maps(std::path::Path::new(project)).map_err(map_error)?;
             if json {
                 let items: Vec<String> = maps
                     .iter()
@@ -367,32 +396,274 @@ fn project_command(mut args: Vec<String>) -> Result<(), String> {
                 );
             };
             if same_file(out, project) {
-                return Err(format!("{out}: the output file is the project"));
+                return Err(fill(Msg::OutputIsProject.tr(Lang::from_env()), &[out]));
             }
-            let text = eh3dfile::read_map(std::path::Path::new(project), name)?;
+            let text =
+                eh3dfile::read_map(std::path::Path::new(project), name).map_err(map_error)?;
             write_atomic(std::path::Path::new(out), &text)?;
             println!("{out} written");
             Ok(())
         }
+        "remove-map" => {
+            finish(&args, 2)?;
+            let [project, name] = args.as_slice() else {
+                return Err("project remove-map needs a project and the name of a map".into());
+            };
+            let told =
+                eh3dfile::remove_map(std::path::Path::new(project), name).map_err(map_error)?;
+            for line in told {
+                eprintln!("note: {line}");
+            }
+            println!(
+                "{} taken out of {project}",
+                eh3dfile::map_name(name).map_err(map_error)?
+            );
+            Ok(())
+        }
         other => Err(format!(
-            "project {other}: unknown (save-map, maps or load-map)"
+            "project {other}: unknown (save-map, maps, load-map or remove-map)"
         )),
     }
 }
 
-/// A text as a JSON string.
-fn json_text(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
+/// Writes the report of a command, never over one of the files it read or wrote.
+fn write_report(path: &str, body: &str, inputs: &[&str]) -> Result<(), String> {
+    if inputs.iter().any(|i| same_file(path, i)) {
+        return Err(format!(
+            "{path}: the report would be written over a file of the run; write to another file"
+        ));
+    }
+    write_atomic(std::path::Path::new(path), &format!("{body}\n"))
+}
+
+/// `check MAP.txt|PROJECT.eh3d`: `Ok(true)` when a map does not pass.
+fn check_command(mut args: Vec<String>) -> Result<bool, String> {
+    let name = flag(&mut args, "--map-name")?;
+    let spike = match flag(&mut args, "--spike")? {
+        Some(s) => config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?,
+        None => config::DEFAULT_SPIKE_MM,
+    };
+    let report_path = flag(&mut args, "--report")?;
+    let json = switch(&mut args, "--json");
+    finish(&args, 1)?;
+    let path = args.first().ok_or("check needs a map or a project")?;
+    let lang = Lang::from_env();
+    // every map is checked, also when one before it cannot be read
+    let maps: Vec<(String, Result<HeightMap, String>)> = if is_project(path) && name.is_none() {
+        let project = std::path::Path::new(path);
+        let names = eh3dfile::map_names(project).map_err(map_error)?;
+        if names.is_empty() {
+            return Err(fill(Msg::ProjectNoMaps.tr(lang), &[path]));
+        }
+        names
+            .into_iter()
+            .map(|n| {
+                let map = eh3dfile::map_of(project, Some(&n))
+                    .map(|(_, map)| map)
+                    .map_err(map_error);
+                (n, map)
+            })
+            .collect()
+    } else {
+        let map = load_map(path, name.as_deref())?;
+        let shown = name.clone().unwrap_or_else(|| file_name_of(path));
+        vec![(shown, Ok(map))]
+    };
+    if let Some(out) = report_path.as_deref().filter(|p| is_project(p)) {
+        return Err(fill(Msg::OutputIsProject.tr(lang), &[out]));
+    }
+    let mut passed = true;
+    let mut parts = Vec::new();
+    for (shown, map) in &maps {
+        match map {
+            Ok(map) => {
+                let check = Check::of(map, spike);
+                passed &= check.passed();
+                parts.push(if json {
+                    report::json(shown, &check)
+                } else {
+                    report::text(shown, map, &check, lang)
+                });
+            }
+            Err(why) => {
+                passed = false;
+                parts.push(if json {
+                    format!(
+                        "{{\"name\":{},\"passed\":false,\"error\":{}}}",
+                        json_text(shown),
+                        json_text(why)
+                    )
+                } else {
+                    format!("{why}\n{}", Msg::ReportFailed.tr(lang))
+                });
+            }
         }
     }
-    out.push('"');
-    out
+    let body = if json {
+        format!("{{\"passed\":{passed},\"maps\":[{}]}}", parts.join(","))
+    } else {
+        parts.join("\n\n")
+    };
+    if let Some(out) = &report_path {
+        write_report(out, &body, &[path])?;
+    }
+    println!("{body}");
+    Ok(!passed)
+}
+
+/// `--fault COL,ROW,KIND[,MM]` as the point of the grid it happens at and what goes wrong there.
+fn parse_fault(text: &str, cols: usize, rows: usize) -> Result<(usize, Fault), String> {
+    let wrong = || {
+        format!(
+            "--fault '{text}' must be COL,ROW,no-contact|garbled|wrong-point or COL,ROW,spike[,MM] with a point of the grid"
+        )
+    };
+    let parts: Vec<&str> = text.split(',').map(str::trim).collect();
+    let [col, row, kind, rest @ ..] = parts.as_slice() else {
+        return Err(wrong());
+    };
+    let inside = |t: &str, most: usize| {
+        t.parse::<usize>()
+            .ok()
+            .filter(|v| (1..=most).contains(v))
+            .ok_or_else(wrong)
+    };
+    let (col, row) = (inside(col, cols)?, inside(row, rows)?);
+    let fault = match (*kind, rest) {
+        ("no-contact", []) => Fault::NoContact,
+        ("garbled", []) => Fault::Garbled,
+        ("wrong-point", []) => Fault::WrongPoint,
+        ("spike", []) => Fault::Spike(1.0),
+        ("spike", [mm]) => Fault::Spike(
+            num(mm, "--fault MM")
+                .ok()
+                .filter(|v| v.abs() <= 100.0)
+                .ok_or_else(wrong)?,
+        ),
+        _ => return Err(wrong()),
+    };
+    Ok(((row - 1) * cols + (col - 1), fault))
+}
+
+/// A whole number of an option, within a range.
+fn whole_option(value: &str, name: &str, low: usize, high: usize) -> Result<usize, String> {
+    value
+        .trim()
+        .parse::<usize>()
+        .ok()
+        .filter(|v| (low..=high).contains(v))
+        .ok_or_else(|| format!("{name} '{value}' must be a whole number from {low} to {high}"))
+}
+
+/// `probe-sim`: a probing session on the simulated table. `Ok(true)` when the map it leaves does not pass.
+fn probe_command(mut args: Vec<String>) -> Result<bool, String> {
+    let noise = match flag(&mut args, "--noise")? {
+        Some(v) => {
+            let n = num(&v, "--noise")?;
+            if !(0.0..=1.0).contains(&n) {
+                return Err(format!("--noise {v} must be from 0 to 1 mm"));
+            }
+            n
+        }
+        None => 0.0,
+    };
+    let seed = match flag(&mut args, "--seed")? {
+        Some(v) => v
+            .parse::<u64>()
+            .map_err(|_| format!("--seed '{v}' is not a whole number"))?,
+        None => 1,
+    };
+    let attempts = match flag(&mut args, "--attempts")? {
+        Some(v) => whole_option(&v, "--attempts", 1, probe::MAX_ATTEMPTS)?,
+        None => 3,
+    };
+    let stop_after = match flag(&mut args, "--stop-after")? {
+        Some(v) => Some(whole_option(&v, "--stop-after", 0, 40_000)?),
+        None => None,
+    };
+    let spike = match flag(&mut args, "--spike")? {
+        Some(s) => config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?,
+        None => config::DEFAULT_SPIKE_MM,
+    };
+    let mut faults = Vec::new();
+    while let Some(f) = flag(&mut args, "--fault")? {
+        faults.push(f);
+    }
+    let resume = switch(&mut args, "--resume");
+    let report_path = flag(&mut args, "--report")?;
+    let json = switch(&mut args, "--json");
+    if args.len() < 7 {
+        return Err("probe-sim needs OUT X0 Y0 X1 Y1 COLS ROWS".into());
+    }
+    finish(&args, 7)?;
+    let n = |k: usize, w: &str| num(&args[k], w);
+    let area = (n(1, "X0")?, n(2, "Y0")?, n(3, "X1")?, n(4, "Y1")?);
+    if [area.0, area.1, area.2, area.3]
+        .iter()
+        .any(|v| v.abs() > 1.0e6)
+    {
+        return Err("X0, Y0, X1 and Y1 must be within 1000000 mm".into());
+    }
+    let cols = whole_option(&args[5], "COLS", 2, 200)?;
+    let rows = whole_option(&args[6], "ROWS", 2, 200)?;
+    let faults = faults
+        .iter()
+        .map(|f| parse_fault(f, cols, rows))
+        .collect::<Result<Vec<_>, _>>()?;
+    let grid = Grid::new(area, cols, rows);
+    let out = &args[0];
+    let lang = Lang::from_env();
+    // the map and the report are never written over a project
+    for path in [Some(out.as_str()), report_path.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        if is_project(path) {
+            return Err(fill(Msg::OutputIsProject.tr(lang), &[path]));
+        }
+    }
+    let exists = std::path::Path::new(out).exists();
+    if exists && !resume {
+        return Err(fill(Msg::MapFileExists.tr(lang), &[out]));
+    }
+    let mut map = if exists {
+        let kept = load_map(out, None)?;
+        if kept.grid != grid {
+            return Err(fill(Msg::ResumeOtherGrid.tr(lang), &[out]));
+        }
+        kept
+    } else {
+        HeightMap::new(grid)
+    };
+    if let Some(path) = &report_path {
+        if same_file(path, out) {
+            return Err(format!(
+                "{path}: the report would be written over a file of the run; write to another file"
+            ));
+        }
+    }
+    let mut source = SimProbe::new(seed, noise, faults);
+    let mut session = probe::run_session(&mut map, &mut source, attempts, stop_after);
+    if map.is_complete() {
+        probe::remeasure_doubtful(&mut map, &mut source, spike, attempts, &mut session);
+    }
+    write_atomic(std::path::Path::new(out), &map.to_text())?;
+    let check = Check::of(&map, spike);
+    let name = file_name_of(out);
+    let body = if json {
+        report::session_json(&name, &session, &check)
+    } else {
+        format!(
+            "{}\n{}",
+            report::session_text(&session, lang),
+            report::text(&name, &map, &check, lang)
+        )
+    };
+    if let Some(path) = &report_path {
+        write_report(path, &body, &[out])?;
+    }
+    println!("{body}");
+    Ok(!check.passed())
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
@@ -492,6 +763,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let allow_reference_outside = switch(&mut args, "--allow-reference-outside");
             let json = switch(&mut args, "--json");
             let to_server = switch(&mut args, "--to-server");
+            let map_name = flag(&mut args, "--map-name")?;
             if to_server && dry_run {
                 return Err(
                     "--to-server keeps the corrected program, and --dry-run writes none".into(),
@@ -516,7 +788,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             if !dry_run {
                 never_over_an_input(&args[2], &args[0], &args[1])?;
             }
-            let map = load_map(&args[0])?;
+            let map = load_map(&args[0], map_name.as_deref())?;
             let text = read_text(&args[1])?;
             let (out, r) = correct(&text, &map, &opts)?;
             // a reference point outside the measured area means that every height is taken from a guess: nothing is written, and a dry run does not pass, unless it is asked for
@@ -657,8 +929,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             } else {
                 None
             };
+            let map_name = flag(&mut args, "--map-name")?;
             finish(&args, 1)?;
-            let map = load_map(args.first().ok_or("info needs a map")?)?;
+            let map = load_map(args.first().ok_or("info needs a map")?, map_name.as_deref())?;
             let doubtful = spikes(&map, spike);
             if json {
                 let report = map_json(&map, spike);
@@ -878,10 +1151,17 @@ fn main() -> ExitCode {
     if let Some(files) = window_request(&args) {
         return open_window(files);
     }
-    if args.first().map(String::as_str) == Some("stream") {
-        return match stream_command(args[1..].to_vec()) {
+    // the commands that end with the code 1 when a verification does not pass
+    let verified = match args.first().map(String::as_str) {
+        Some("stream") => Some(stream_command(args[1..].to_vec())),
+        Some("check") => Some(check_command(args[1..].to_vec())),
+        Some("probe-sim") => Some(probe_command(args[1..].to_vec())),
+        _ => None,
+    };
+    if let Some(outcome) = verified {
+        return match outcome {
             Ok(false) => ExitCode::SUCCESS,
-            // the verification did not pass: the stream stopped, or part of the job could not be verified
+            // not passed: a stream that stopped or could not be verified, or a map that is incomplete or doubtful
             Ok(true) => ExitCode::from(1),
             Err(e) => {
                 eprintln!("error: {e}");
@@ -901,7 +1181,9 @@ fn main() -> ExitCode {
 /// The exit code of the convention of the suite for an error: 2 when the command line was used wrongly (an unknown command, option or setting, a value that does not
 /// make sense or something a command needs that is missing) and 1 for a failure of the work (a map or a program that cannot be read, a refusal to write).
 fn exit_code(message: &str) -> u8 {
-    const USAGE: [&str; 10] = [
+    const USAGE: [&str; 11] = [
+        // the sentence that asks for the name of a map of a project, in any of the eight languages
+        "--map-name",
         "unknown ",
         "(see help)",
         "unexpected argument",
