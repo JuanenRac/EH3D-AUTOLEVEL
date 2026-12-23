@@ -142,6 +142,7 @@ pub fn map_names(project: &Path) -> Result<Vec<String>, MapError> {
 
 /// The names of the maps a project keeps, with the points of each one that were measured and the points it has.
 pub fn list_maps(project: &Path) -> Result<Vec<(String, usize, usize)>, MapError> {
+    existing(project)?;
     let mut open = appbranch::open_project(project).map_err(failed)?;
     let copy = KIT.load(&mut open).map_err(failed)?;
     let mut out = Vec::new();
@@ -159,6 +160,7 @@ pub fn list_maps(project: &Path) -> Result<Vec<(String, usize, usize)>, MapError
 /// The text of a map of a project; it has to be a map, whatever another program may have put in the file.
 pub fn read_map(project: &Path, name: &str) -> Result<String, MapError> {
     let name = map_name(name)?;
+    existing(project)?;
     let mut open = appbranch::open_project(project).map_err(failed)?;
     let copy = KIT.load(&mut open).map_err(failed)?;
     let shown = project.display().to_string();

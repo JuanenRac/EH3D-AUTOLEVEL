@@ -105,6 +105,7 @@ EH3D-AUTOLEVEL 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **校平后的程序以标准文件头开头:** 生成程序及其版本、单位、来源程序及其 SHA-256 和刀具,作为标记之前的注释行;测试用套件的读取器重新读取结果,找不到任何警告、进入材料的快速移动或主轴停转时的切削。
 * **可疑读数、地图的粗糙度和未测量的点：** `info` 和 `apply` 会显示地图中读数比其相邻点所给出的值高出或低出超过 `--spike MM`（或设置文件中的 `spike-mm`，0 至 10 mm，默认 0.1，0 表示不检查）的点（探针打滑、针尖下有碎屑），只列出偏离最大的点（坏的角点由其旁边同一直线上的两个点来判断）；除非给出 `--accept-doubtful`（或 `doubtful-readings = accept`），否则 `apply` 不会写出任何内容；`info` 还会输出网格的范围和间距、粗糙度（到最接近平面的距离的均方根）以及未测量点的编号。`--json` 将 `info` 或 `apply` 的结果作为单个 JSON 对象输出，供其他程序使用；`demo-map` 接受 `--noise MM`、`--seed N` 和 `--bad 列,行,MM`，用于生成带有读数误差和一个坏点的模拟地图，以便试验该检查。仅在计算机上测试过。
 * **`.eh3d` 项目内的高度图**（`src/eh3dfile.rs`）：`project save-map` 把高度图存入已有项目 `autolevel/` 分支的 `heightmaps/` 文件夹，`project maps` 列出它们，`project load-map` 把其中一个写回文件。只写这一个分支，文件必须是高度图，含可疑读数的高度图除非给出 `--accept-doubtful` 否则不保存，一个项目最多保存 64 个，高度图绝不会写到项目文件之上。取回的文件由 `apply` 像其他高度图一样检查。
+* **验证、报告与模拟探测**（`src/report.rs`、`src/probe.rs`）：只有当所有点都已测量且没有可疑读数时，`check` 才判定地图（或项目中的所有地图）通过，否则以 1 退出，并写出八种语言的报告（`--report`、`--json`）。`apply`、`stream`、`info` 也接受 `.eh3d` 项目作为地图（含多个时用 `--map-name`），`project remove-map` 删除地图。`probe-sim` 逐点测量模拟工作台，对探头应答不良的点重试，重新测量可疑点，并可继续被中断的过程（`--resume`）。一切都是模拟的：没有读取过任何真实探头。
 * **把圆弧切成小段（默认关闭）：** 在设置文件中写 `arcs = cut`（或使用 `--arcs cut`），圆弧（X 与 Y 平面内的 G2、G3，可用 I 和 J、R 或整圆）会被切成端点都在圆上的直线小段；`arc-tolerance-mm`（0.001 到 1 mm，默认 0.01，`--arc-tolerance`）是小段偏离圆弧的最大距离，小段也不会比分段长度更长，每一小段的 Z 取高度图在其端点给出的值，Z 沿圆弧按直线变化（螺旋线）。没有圆心、半径太小或终点不在圆上的圆弧会连同行号一起被拒绝。仅在计算机上试验过。
 * **发送过程中的修正：** `eh3d-autolevel stream MAP.txt IN.nc` 让程序经过一个逐行调平的发射器，就像发送程序那样，送入模拟机器。当某一行超出测量区域超过 `stream-outside-mm`、会低于 `stream-min-z-mm`、Z 修正超过 `stream-max-shift-mm` 或无法调平时，它会停止，主轴关闭、刀具抬起，并以退出码 1 结束；该行的任何内容都不会被发送。这些上限和 `stream-safe-z-mm` 是设置文件中的键，默认值偏保守。不会向真实机器发送任何内容，套件的发送程序也尚未调用它。 即使发送到了末尾，如果程序没有任何移动，结果仍无法定论，并以 1 结束：这不算通过。参考点位于测量区域之外时，在发送任何内容之前就会被拒绝：`stream` 以 1 结束且不保留任何内容（不写入 `--out`，`--json` 也不输出报告），除非给出 `--allow-reference-outside`；给出后运行会继续，但仍无法定论，以 1 结束。修正后的坐标超过 1000000 mm 时，会带着该行的行号停止发送。在设置文件中写 `inconclusive-exit-zero = yes` 可让这样的运行以 0 结束，输出仍会说明。
 * **起始位置：** `--start X,Y,Z` 或 `--start-report FILE`（保存的 GRBL 状态报告，或 Marlin 对 `M114` 的回答，使用套件控制器库的读取器读取）说明程序开始时刀具所在的位置，而不是假定每个轴都为 0；机器报告的 Z 已经包含工作台的修正，因此程序自身的 Z 由它推算。正在运动或处于报警状态的机器，或没有工作偏移的报告，不会给出位置。已对套件的模拟 GRBL 试验，未对真实机器试验。
@@ -129,6 +130,9 @@ eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,
 eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in heightmaps/ of the branch autolevel/ of a .eh3d project
 eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps
 eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file
+eh3d-autolevel project remove-map PROJECT.eh3d NAME   takes a map out of the project
+eh3d-autolevel check MAP.txt|PROJECT.eh3d [--map-name NAME] [--spike MM] [--report FILE] [--json]   validates the map or every map of the project (exit code 1 when one does not pass)
+eh3d-autolevel probe-sim OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--fault COL,ROW,KIND[,MM]] [--attempts N] [--stop-after N] [--resume] [--report FILE] [--json]   a probing session on the simulated table
 eh3d-autolevel config                            every setting with its default, as a file
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
@@ -195,6 +199,8 @@ EH3D-AUTOLEVEL/
 │   ├── window.rs                                不需要屏幕的窗口状态：程序、高度图、设置和导出
 │   ├── apply_limits.rs                          `apply` 在写出已调平程序前遵守的限制：Z 的最大修正量
 │   ├── eh3dfile.rs                              .eh3d 项目：工作台高度图保存在分支 autolevel/ 中
+│   ├── probe.rs                                 探测过程与模拟探头
+│   ├── report.rs                                地图的验证及其报告
 │   └── server.rs                                服务器模式：把程序的结果作为产物保存到 EH3D 服务器
 ├── tests/
 │   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
@@ -223,6 +229,8 @@ EH3D-AUTOLEVEL/
 │   ├── private_corpus.rs                        针对私有样本文件集的读取器测试
 │   ├── probe_session.rs                         对探针节点孪生体进行探测会话的测试，含各种故障
 │   ├── project_maps.rs                          `.eh3d` 项目内高度图的测试：只保存在 autolevel/ 中并经过检查
+│   ├── map_reports.rs                           `check`、其报告以及各命令使用项目地图的测试
+│   ├── sim_probing.rs                           模拟探测过程和 `probe-sim` 的测试
 │   ├── read_limit.rs                            命令行读取文件的大小限制的测试
 │   ├── stream_reference.rs                      `stream` 拒绝测量区域之外参考点的测试
 │   └── unknown_axis.rs                          省略了尚未设定的轴的移动的测试：按 0 处理或拒绝

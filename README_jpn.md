@@ -105,6 +105,7 @@ EH3D-AUTOLEVEL は EH3D Fabrication Suite のプログラムの一つです。�
 * **レベリング後のプログラムは標準ヘッダで始まります:** 生成元とそのバージョン、単位、元のプログラムとそのSHA-256、工具が、印の前のコメント行として入ります。テストは結果をスイートのリーダーで読み直し、警告、材料への早送り、スピンドルが止まったままの切削が1つも見つからないことを確かめます。
 * **疑わしい測定値、マップの粗さ、未測定の点：** `info` と `apply` は、隣接する点から得られる値より `--spike MM`（または設定ファイルの `spike-mm`、0〜10 mm、既定は 0.1、0 で確認なし）を超えて高いまたは低い点（滑ったプローブ、先端の下の切りくず）を表示します。最もずれている点だけを一覧し（悪い角は、その横に並ぶ2点で判定します）、`--accept-doubtful`（または `doubtful-readings = accept`）を指定しない限り `apply` は何も書き出しません。`info` はさらに、グリッドの範囲と間隔、粗さ（最も近い平面までの距離の二乗平均平方根）、未測定の点の番号も表示します。`--json` は `info` または `apply` の結果を他のプログラム向けに 1 つの JSON オブジェクトとして表示し、`demo-map` は `--noise MM`、`--seed N`、`--bad 列,行,MM` を受け付けて、読み取り誤差と不良点を含む模擬マップを作り、確認を試せるようにします。コンピューター上でのみテストしています。
 * **`.eh3d` プロジェクト内の高さマップ**（`src/eh3dfile.rs`）：`project save-map` は既存プロジェクトのブランチ `autolevel/` のフォルダ `heightmaps/` にマップを保存し、`project maps` は一覧を表示し、`project load-map` は 1 つをファイルに書き戻します。書き込まれるのはそのブランチだけで、ファイルはマップでなければならず、疑わしい読み取りを含むマップは `--accept-doubtful` がなければ保存されず、1 プロジェクトに最大 64 件で、マップをプロジェクトの上に書くことはありません。戻したファイルは `apply` が他のマップと同じように確認します。
+* **検証、報告、模擬測定**（`src/report.rs`、`src/probe.rs`）：`check` は、すべての点が測定され、疑わしい値がない場合にのみマップ（またはプロジェクトの全マップ）を合格とし、不合格なら 1 で終了して 8 言語の報告を書き出します（`--report`、`--json`）。`apply`、`stream`、`info` は `.eh3d` プロジェクトもマップとして受け付け（複数ある場合は `--map-name`）、`project remove-map` でマップを削除できます。`probe-sim` は模擬テーブルを 1 点ずつ測定し、プローブの応答が悪い点を再試行し、疑わしい点を再測定し、中断したセッションを再開します（`--resume`）。すべてシミュレーションで、実際のプローブは読み取っていません。
 * **円弧の分割（既定ではオフ）：** 設定ファイルの `arcs = cut`（または `--arcs cut`）で、円弧（X と Y の平面の G2、G3。I と J、R、または全円）を、端点が円上にある直線の小片に分割します。`arc-tolerance-mm`（0.001〜1 mm、既定は 0.01、`--arc-tolerance`）は小片が円弧から外れてよい最大量で、小片はセグメント長より長くなりません。各小片の Z はマップがその端点について与える値になり、Z は円弧に沿って直線的に変化します（らせん）。中心がない、半径が小さすぎる、終点が円上にない円弧は、行番号付きで拒否されます。コンピュータ上でのみ試験済みです。
 * **送信中の補正：** `eh3d-autolevel stream MAP.txt IN.nc` は、送信プログラムと同じように、プログラムを 1 行ずつ水平補正するエミッタに通して模擬機械へ送ります。ある行が測定範囲を `stream-outside-mm` を超えて外れる、`stream-min-z-mm` より下がる、Z の補正が `stream-max-shift-mm` を超える、または補正できない場合、スピンドルを止め工具を持ち上げて停止し、終了コード 1 で終わります。その行は何も送られません。上限と `stream-safe-z-mm` は設定ファイルのキーで、既定値は慎重です。実機には何も送らず、スイートの送信プログラムはまだこれを呼び出しません。 最後まで送れた場合でも、プログラムに動作がないときは判定できず、1 で終了します。これは合格ではありません。基準点が測定範囲の外にある場合は、何かを送る前に拒否され、`stream` は 1 で終了して何も残しません（`--out` は書き込まれず、`--json` もレポートを出力しません）。`--allow-reference-outside` を指定したときだけ実行が続き、判定できず 1 で終了します。補正後の座標が 1000000 mm を超えると、その行の番号を示して送信を止めます。設定ファイルの `inconclusive-exit-zero = yes` を指定するとこの実行は 0 で終了しますが、出力にはその旨が表示されます。
 * **開始位置：** `--start X,Y,Z` または `--start-report FILE`（保存した GRBL のステータス報告、または Marlin の `M114` の応答。スイートのコントローラクレートの読み取り処理で読みます）で、全軸が 0 と仮定する代わりに、プログラム開始時の工具位置を指定します。機械が報告する Z にはすでにテーブルの補正が含まれているため、プログラム自身の Z はそこから求めます。移動中またはアラーム中の機械や、ワークオフセットのない報告は位置を与えません。スイートの模擬 GRBL に対して試験済みで、実機ではありません。
@@ -129,6 +130,9 @@ eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,
 eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in heightmaps/ of the branch autolevel/ of a .eh3d project
 eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps
 eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file
+eh3d-autolevel project remove-map PROJECT.eh3d NAME   takes a map out of the project
+eh3d-autolevel check MAP.txt|PROJECT.eh3d [--map-name NAME] [--spike MM] [--report FILE] [--json]   validates the map or every map of the project (exit code 1 when one does not pass)
+eh3d-autolevel probe-sim OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--fault COL,ROW,KIND[,MM]] [--attempts N] [--stop-after N] [--resume] [--report FILE] [--json]   a probing session on the simulated table
 eh3d-autolevel config                            every setting with its default, as a file
 eh3d-autolevel info MAP.txt [--spike MM] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
 eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
@@ -195,6 +199,8 @@ EH3D-AUTOLEVEL/
 │   ├── window.rs                                画面なしのウィンドウの状態：プログラム、マップ、設定、書き出し
 │   ├── apply_limits.rs                          `apply` が補正済みプログラムを書く前に守る上限：Z の最大補正量
 │   ├── eh3dfile.rs                              .eh3d プロジェクト：テーブルの高さマップをブランチ autolevel/ に保存
+│   ├── probe.rs                                 測定セッションと模擬プローブ
+│   ├── report.rs                                マップの検証と報告
 │   └── server.rs                                サーバーモード：プログラムの結果を成果物として EH3D サーバーに保存する
 ├── tests/
 │   ├── fuzz.rs                                  固定シードのテスト：壊れたファイル、途中切れ、異常な数値
@@ -223,6 +229,8 @@ EH3D-AUTOLEVEL/
 │   ├── private_corpus.rs                        非公開のサンプルファイル集に対するリーダーのテスト
 │   ├── probe_session.rs                         プローブノードのツインを使う測定セッションのテスト（故障を含む）
 │   ├── project_maps.rs                          `.eh3d` プロジェクト内の高さマップのテスト：autolevel/ のみに保存し、検査する
+│   ├── map_reports.rs                           `check` とその報告、各コマンドで使うプロジェクトのマップのテスト
+│   ├── sim_probing.rs                           模擬測定セッションと `probe-sim` のテスト
 │   ├── read_limit.rs                            コマンドラインが読むファイルのサイズ上限のテスト
 │   ├── stream_reference.rs                      `stream` が測定範囲外の基準点を拒否することのテスト
 │   └── unknown_axis.rs                          未設定の軸を省く移動のテスト：0 とみなすか拒否する

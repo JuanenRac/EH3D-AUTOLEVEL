@@ -212,6 +212,32 @@
           }
         },
         {
+          "name": "probe.rs",
+          "desc": {
+            "en": "the probing session and its simulated probe",
+            "es": "la sesión de palpado y su palpador simulado",
+            "de": "die Antastsitzung und ihr simulierter Taster",
+            "fr": "la session de palpage et son palpeur simulé",
+            "it": "la sessione di tastatura e il suo tastatore simulato",
+            "ja": "測定セッションと模擬プローブ",
+            "zh": "探测过程与模拟探头",
+            "pt": "a sessão de apalpação e o seu apalpador simulado"
+          }
+        },
+        {
+          "name": "report.rs",
+          "desc": {
+            "en": "the validation of a map and its report",
+            "es": "la validación de un mapa y su informe",
+            "de": "die Prüfung einer Karte und ihr Bericht",
+            "fr": "la validation d'une carte et son rapport",
+            "it": "la validazione di una mappa e il suo rapporto",
+            "ja": "マップの検証と報告",
+            "zh": "地图的验证及其报告",
+            "pt": "a validação de um mapa e o seu relatório"
+          }
+        },
+        {
           "name": "server.rs",
           "desc": {
             "en": "the server mode: the result of the program kept on the EH3D server as an artifact",
@@ -567,6 +593,32 @@
             "ja": "`.eh3d` プロジェクト内の高さマップのテスト：autolevel/ のみに保存し、検査する",
             "zh": "`.eh3d` 项目内高度图的测试：只保存在 autolevel/ 中并经过检查",
             "pt": "testes dos mapas de altura num projeto `.eh3d`: só em autolevel/, verificados"
+          }
+        },
+        {
+          "name": "map_reports.rs",
+          "desc": {
+            "en": "tests of `check`, its report and the maps of a project used by the commands",
+            "es": "pruebas de `check`, su informe y los mapas de un proyecto usados por las órdenes",
+            "de": "Tests von `check`, seinem Bericht und den Projektkarten in den Befehlen",
+            "fr": "tests de `check`, de son rapport et des cartes d'un projet utilisées par les commandes",
+            "it": "test di `check`, del suo rapporto e delle mappe di un progetto usate dai comandi",
+            "ja": "`check` とその報告、各コマンドで使うプロジェクトのマップのテスト",
+            "zh": "`check`、其报告以及各命令使用项目地图的测试",
+            "pt": "testes do `check`, do seu relatório e dos mapas de um projeto usados pelos comandos"
+          }
+        },
+        {
+          "name": "sim_probing.rs",
+          "desc": {
+            "en": "tests of the simulated probing session and of `probe-sim`",
+            "es": "pruebas de la sesión de palpado simulada y de `probe-sim`",
+            "de": "Tests der simulierten Antastsitzung und von `probe-sim`",
+            "fr": "tests de la session de palpage simulée et de `probe-sim`",
+            "it": "test della sessione di tastatura simulata e di `probe-sim`",
+            "ja": "模擬測定セッションと `probe-sim` のテスト",
+            "zh": "模拟探测过程和 `probe-sim` 的测试",
+            "pt": "testes da sessão de apalpação simulada e do `probe-sim`"
           }
         },
         {

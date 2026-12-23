@@ -13,3 +13,4 @@ Good ideas that are not in the current version. Writing them here keeps anybody 
 | Several turns in one arc (the word P) | Refused with its line; a program that needs it can write one turn after another | a test that shows the turns follow the table the same way |
 | The emitter called by the sending program of the suite | The emitter is a model with a simulated machine; the sending program does not call it | the sending program can call the library and a person asks for it |
 | The start position asked of a real machine for every job | It is read from the simulated controllers and from saved reports; no real machine has reported its position | a machine reports its position to the suite |
+| Opening a `.eh3d` project from the window | The command line reads and keeps the maps of a project; the window opens map files and no person has looked at it | a person asks for it and can look at the window |

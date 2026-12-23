@@ -2,11 +2,11 @@
 
 ## Current state
 
-EH3D-AUTOLEVEL is a working program on a computer: a library (`eh3d_autolevel`), a command line (`eh3d-autolevel`) and a window (built with `--features gui`). It levels programs (arcs too, when the setting says cut), describes maps, runs a simulated probing session against a simulated probe node, levels a program line by line through an emitter model into a simulated machine that stops in a safe state, and takes the start position from a report that a machine gives. The suite of tests runs on Windows and Linux in the CI. The window has not been looked at on a screen, and nothing has moved a real machine or been compared with a collection of real files.
+EH3D-AUTOLEVEL is a working program on a computer: a library (`eh3d_autolevel`), a command line (`eh3d-autolevel`) and a window (built with `--features gui`). It levels programs (arcs too, when the setting says cut), describes maps, validates a map or the maps of a project and reports on it, runs a simulated probing session (`probe-sim`) against a simulated probe node, levels a program line by line through an emitter model into a simulated machine that stops in a safe state, and takes the start position from a report that a machine gives. The suite of tests runs on Windows and Linux in the CI. The window has not been looked at on a screen, and nothing has moved a real machine or been compared with a collection of real files.
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 62 requirements: 54 implemented, 6 prototype, 2 planned and 0 validated. By progress: 54 done, 6 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 66 requirements: 57 implemented, 7 prototype, 2 planned and 0 validated. By progress: 57 done, 7 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 
