@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 - The workflows build against the EH3D-CORE-LIBS whose file readers limit what a small hostile file can make them do.
 
+### Changed
+
+- **One word for one thing in the translations:** Spanish says "archivo" (it said "fichero" in places); Japanese says "スピンドル" for the spindle and "機械" for the machine; Chinese says "机器" for the machine. The term the suite already used most was taken; no native speaker reviewed it.
+
 ## [0.2.2] - Height maps of a project can be checked, used and probed on the simulated table
 
 ### Fixed
