@@ -667,7 +667,7 @@ fn probe_command(mut args: Vec<String>) -> Result<bool, String> {
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
-    if args.is_empty() || matches!(args[0].as_str(), "help" | "--help" | "-h") {
+    if args.is_empty() || args[0] == "help" || args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{HELP}");
         return Ok(());
     }
@@ -1082,7 +1082,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 fn window_request(args: &[String]) -> Option<Vec<String>> {
     match args {
         [] => Some(Vec::new()),
-        [a, files @ ..] if a == "gui" => Some(files.to_vec()),
+        [a, files @ ..] if a == "gui" && !files.iter().any(|f| f == "--help" || f == "-h") => {
+            Some(files.to_vec())
+        }
         files
             if files.iter().all(|f| {
                 !f.starts_with('-')

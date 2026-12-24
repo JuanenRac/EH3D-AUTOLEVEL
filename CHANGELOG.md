@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--help` and `-h` after a command show the help and end with 0 (fix).** They were refused as a wrong use (exit code 2), although the convention of the suite says that `--help` ends with 0.
+
 - **The tests also run as the 32-bit Windows release is built** (CI job `release-32bit`): the release profile with the overflow checks on, for `i686-pc-windows-msvc`, so that an integer that overflows or a size that does not fit in 32 bits fails the build.
 - **A height map and the maps of a project can be validated (`check`):** `check MAP.txt` or `check PROJECT.eh3d` (every map it keeps, or the one named with `--map-name`) passes a map only when every point of the grid was measured and no reading is doubtful; a map that does not pass ends with the code 1 and a wrong use with 2, the convention of the suite. The result is a report (`--report FILE`, `--json`) with the grid, the points not measured, the spread, the tilt, the roughness, the doubtful readings and the verdict, in the eight languages.
 - **The maps of a project are used where a map file is:** `apply`, `stream` and `info` take a `.eh3d` project as the map (its only one, or the one named with `--map-name`), and `project remove-map` takes a map out, also one that no longer reads as a map. The refusals about the maps of a project are said in the eight languages.
