@@ -673,6 +673,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     let cmd = args.remove(0);
     if cmd == "gui" {
+        // the window takes files only
+        if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
+            return Err(format!("{option}: unknown option (see help)"));
+        }
         // a build with the window never gets here (main opens it): this one is only a command line
         return Err("this build has no window: build it with --features gui".into());
     }
@@ -1082,7 +1086,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 fn window_request(args: &[String]) -> Option<Vec<String>> {
     match args {
         [] => Some(Vec::new()),
-        [a, files @ ..] if a == "gui" && !files.iter().any(|f| f == "--help" || f == "-h") => {
+        [a, files @ ..] if a == "gui" && !files.iter().any(|f| f.starts_with('-')) => {
             Some(files.to_vec())
         }
         files

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`gui` with an unknown option is a wrong use (fix, changes behaviour):** the option was taken as the name of a file to open; it now ends with 2.
+
 - The workflows build against the EH3D-CORE-LIBS whose file readers limit what a small hostile file can make them do.
 
 ### Changed
