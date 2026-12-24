@@ -297,7 +297,7 @@ impl Msg {
             ],
             Msg::AllFiles => [
                 "All files",
-                "Todos los ficheros",
+                "Todos los archivos",
                 "Alle Dateien",
                 "Tous les fichiers",
                 "Tutti i file",
@@ -307,7 +307,7 @@ impl Msg {
             ],
             Msg::EmptyFolder => [
                 "No files of this kind here",
-                "No hay ficheros de este tipo aquí",
+                "No hay archivos de este tipo aquí",
                 "Hier gibt es keine Dateien dieser Art",
                 "Aucun fichier de ce type ici",
                 "Nessun file di questo tipo qui",
@@ -317,7 +317,7 @@ impl Msg {
             ],
             Msg::FileName => [
                 "File name",
-                "Nombre del fichero",
+                "Nombre del archivo",
                 "Dateiname",
                 "Nom du fichier",
                 "Nome del file",
@@ -347,7 +347,7 @@ impl Msg {
             ],
             Msg::NoFile => [
                 "(no file)",
-                "(sin fichero)",
+                "(sin archivo)",
                 "(keine Datei)",
                 "(aucun fichier)",
                 "(nessun file)",
@@ -437,7 +437,7 @@ impl Msg {
             ],
             Msg::SameFile => [
                 "{0}: the output file is also an input file; write to another file",
-                "{0}: el fichero de salida es también un fichero de entrada; escribe en otro",
+                "{0}: el archivo de salida es también un archivo de entrada; escribe en otro",
                 "{0}: Die Ausgabedatei ist auch eine Eingabedatei; schreiben Sie in eine andere Datei",
                 "{0} : le fichier de sortie est aussi un fichier d'entrée ; écrivez dans un autre fichier",
                 "{0}: il file di uscita è anche un file di ingresso; scrivi su un altro file",
@@ -577,7 +577,7 @@ impl Msg {
             ],
             Msg::SectionFiles => [
                 "Files",
-                "Ficheros",
+                "Archivos",
                 "Dateien",
                 "Fichiers",
                 "File",
@@ -757,7 +757,7 @@ impl Msg {
             ],
             Msg::MeasureHint => [
                 "A real map comes from the probe of the suite; here it is opened from a file or simulated",
-                "Un mapa real viene de la sonda de la suite; aquí se abre de un fichero o se simula",
+                "Un mapa real viene de la sonda de la suite; aquí se abre de un archivo o se simula",
                 "Eine echte Karte stammt vom Taster der Suite; hier wird sie aus einer Datei geöffnet oder simuliert",
                 "Une vraie carte vient de la sonde de la suite ; ici elle s'ouvre depuis un fichier ou se simule",
                 "Una mappa reale viene dalla sonda della suite; qui si apre da un file o si simula",
@@ -987,7 +987,7 @@ impl Msg {
             ],
             Msg::BadFile => [
                 "{0}: not a valid file of this kind",
-                "{0}: no es un fichero válido de este tipo",
+                "{0}: no es un archivo válido de este tipo",
                 "{0}: keine gültige Datei dieser Art",
                 "{0} : ce n'est pas un fichier valide de ce type",
                 "{0}: non è un file valido di questo tipo",
@@ -1127,7 +1127,7 @@ impl Msg {
             ],
             Msg::OutputIsProject => [
                 "{0}: the output file is the project",
-                "{0}: el fichero de salida es el proyecto",
+                "{0}: el archivo de salida es el proyecto",
                 "{0}: die Ausgabedatei ist das Projekt",
                 "{0} : le fichier de sortie est le projet",
                 "{0}: il file di uscita è il progetto",
@@ -1137,7 +1137,7 @@ impl Msg {
             ],
             Msg::MapFileExists => [
                 "{0}: the file exists; --resume carries on with it, or write to another file",
-                "{0}: el fichero ya existe; --resume continúa con él, o escriba en otro fichero",
+                "{0}: el archivo ya existe; --resume continúa con él, o escriba en otro archivo",
                 "{0}: die Datei existiert; --resume setzt sie fort, oder in eine andere Datei schreiben",
                 "{0} : le fichier existe ; --resume le reprend, ou écrivez dans un autre fichier",
                 "{0}: il file esiste; --resume lo riprende, oppure scrivere in un altro file",

@@ -15,7 +15,7 @@
   ],
   "tagline": {
     "en": "Two levels: the folders, and the files that carry the logic.",
-    "es": "Dos niveles: las carpetas y los ficheros que llevan la lógica.",
+    "es": "Dos niveles: las carpetas y los archivos que llevan la lógica.",
     "de": "Zwei Ebenen: die Ordner und die Dateien, die die Logik tragen.",
     "fr": "Deux niveaux : les dossiers et les fichiers qui portent la logique.",
     "it": "Due livelli: le cartelle e i file che portano la logica.",
@@ -59,7 +59,7 @@
           "name": "cli_args.rs",
           "desc": {
             "en": "the arguments of the command line, the same file in every small utility",
-            "es": "los argumentos de la línea de comandos, el mismo fichero en cada utilidad pequeña",
+            "es": "los argumentos de la línea de comandos, el mismo archivo en cada utilidad pequeña",
             "de": "die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug",
             "fr": "les arguments de la ligne de commande, le même fichier dans chaque petit utilitaire",
             "it": "gli argomenti della riga di comando, lo stesso file in ogni piccola utilità",
@@ -72,7 +72,7 @@
           "name": "config.rs",
           "desc": {
             "en": "the settings file: the decimals and the limit of lines of the program",
-            "es": "el fichero de ajustes: los decimales y el límite de líneas del programa",
+            "es": "el archivo de ajustes: los decimales y el límite de líneas del programa",
             "de": "die Einstellungsdatei: die Dezimalstellen und das Zeilenlimit des Programms",
             "fr": "le fichier de réglages : les décimales et la limite de lignes du programme",
             "it": "il file delle impostazioni: i decimali e il limite di righe del programma",
@@ -261,7 +261,7 @@
           "name": "fuzz.rs",
           "desc": {
             "en": "fuzz tests with a fixed seed: damaged files, cuts and odd numbers",
-            "es": "pruebas con semilla fija: ficheros dañados, cortes y números raros",
+            "es": "pruebas con semilla fija: archivos dañados, cortes y números raros",
             "de": "Tests mit festem Startwert: beschädigte Dateien, Abschnitte und seltsame Zahlen",
             "fr": "tests à graine fixe : fichiers abîmés, coupures et nombres étranges",
             "it": "test con seme fisso: file danneggiati, tagli e numeri strani",
@@ -330,7 +330,7 @@
             "de": "Tests der Achsen B und C und der simulierten Maschine, die die Tiefe prüft",
             "fr": "tests des axes B et C et de la machine simulée qui contrôle la profondeur",
             "it": "test degli assi B e C e della macchina simulata che controlla la profondità",
-            "ja": "B 軸と C 軸、および深さを確認するシミュレーションマシンのテスト",
+            "ja": "B 軸と C 軸、および深さを確認するシミュレーション機械のテスト",
             "zh": "B、C 轴以及检查深度的模拟机器的测试",
             "pt": "testes dos eixos B e C e da máquina simulada que verifica a profundidade"
           }
@@ -352,7 +352,7 @@
           "name": "decimals.rs",
           "desc": {
             "en": "tests of the decimals of the coordinates and of the settings file",
-            "es": "tests de los decimales de las coordenadas y del fichero de ajustes",
+            "es": "tests de los decimales de las coordenadas y del archivo de ajustes",
             "de": "Tests der Dezimalstellen der Koordinaten und der Einstellungsdatei",
             "fr": "tests des décimales des coordonnées et du fichier de réglages",
             "it": "test dei decimali delle coordinate e del file delle impostazioni",
@@ -378,7 +378,7 @@
           "name": "rotary.rs",
           "desc": {
             "en": "tests of the interpolation of A, B and C and of the limit of lines of the settings file",
-            "es": "tests de la interpolación de A, B y C y del límite de líneas del fichero de ajustes",
+            "es": "tests de la interpolación de A, B y C y del límite de líneas del archivo de ajustes",
             "de": "Tests der Interpolation von A, B und C und der Zeilengrenze der Einstellungsdatei",
             "fr": "tests de l'interpolation de A, B et C et de la limite de lignes du fichier de réglages",
             "it": "test dell'interpolazione di A, B e C e del limite di righe del file delle impostazioni",
@@ -560,7 +560,7 @@
           "name": "private_corpus.rs",
           "desc": {
             "en": "tests of the readers against a private collection of sample files",
-            "es": "pruebas de los lectores con una colección privada de ficheros de muestra",
+            "es": "pruebas de los lectores con una colección privada de archivos de muestra",
             "de": "Tests der Leser mit einer privaten Sammlung von Beispieldateien",
             "fr": "tests des lecteurs sur une collection privée de fichiers d'exemple",
             "it": "test dei lettori su una raccolta privata di file di esempio",
@@ -625,7 +625,7 @@
           "name": "read_limit.rs",
           "desc": {
             "en": "tests of the size limit of the files the command line reads",
-            "es": "pruebas del límite de tamaño de los ficheros que lee la línea de comandos",
+            "es": "pruebas del límite de tamaño de los archivos que lee la línea de comandos",
             "de": "Tests des Größenlimits der Dateien, die die Kommandozeile liest",
             "fr": "tests de la limite de taille des fichiers lus par la ligne de commande",
             "it": "test del limite di dimensione dei file letti dalla riga di comando",
@@ -671,7 +671,7 @@
           "name": "autolevel.cfg",
           "desc": {
             "en": "the settings file with every setting and its default",
-            "es": "el fichero de ajustes con cada ajuste y su valor por defecto",
+            "es": "el archivo de ajustes con cada ajuste y su valor por defecto",
             "de": "die Einstellungsdatei mit jeder Einstellung und ihrem Standardwert",
             "fr": "le fichier de réglages avec chaque réglage et sa valeur par défaut",
             "it": "il file delle impostazioni con ogni impostazione e il suo valore predefinito",
