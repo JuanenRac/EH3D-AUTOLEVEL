@@ -22,6 +22,15 @@ const PROGRAM: &str = "G90 G21\nG0 X0 Y0\nG1 Z-0.1 F100\nG1 X10 Y0\nM2\n";
 
 #[test]
 fn a_levelled_program_carries_a_mark_and_is_refused_the_second_time() {
+    // the help of a command is asked for with --help or -h after it, and that is not a wrong use
+    for flag in ["--help", "-h"] {
+        let help = std::process::Command::new(env!("CARGO_BIN_EXE_eh3d-autolevel"))
+            .args(["info", flag])
+            .output()
+            .expect("the program runs");
+        assert_eq!(help.status.code(), Some(0), "info {flag}");
+        assert!(!help.stdout.is_empty(), "info {flag}");
+    }
     let map = tilted();
     let opts = Options::default();
     let (out, _) = correct(PROGRAM, &map, &opts).unwrap();
