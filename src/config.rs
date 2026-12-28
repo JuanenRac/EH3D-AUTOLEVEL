@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 //! The settings file of the project: `key = value`, one per line, `#` starts a comment. Today it has five keys: `decimals`, the number of decimals the coordinates of the levelled
-//! program are written with, `max-lines`, the most lines the levelled program may have, and `warn-shift-mm`, the correction of Z above which a warning is shown. The command line takes the same keys as options (`--decimals 3`, `--max-lines 5000`, `--warn-shift 0.3`), which win over the file. `a-axis-compensation` (`off` or `tilt`; `--a-compensation`) and `a-axis-radius-mm` (`--a-radius`) add to Z the tilt that the turn of the axis A brings, and `b-axis-compensation` and `b-axis-radius-mm` (`--b-compensation`, `--b-radius`) the same for the axis B, and `unknown-axis` (`assume-zero` or `refuse`; `--unknown-axis`) says what a move does that leaves out an axis the program has not set yet; the axis C turns about Z and needs none. `isocam-levelled` (`refuse` or `accept`) says what is done with a program that EH3D-ISOCAM already wrote along a height map. `arcs` (`refuse` or `cut`; `--arcs`) and `arc-tolerance-mm` (`--arc-tolerance`) say whether an arc (G2, G3) is cut in straight pieces and how far a piece may stray from it. The keys `stream-min-z-mm`, `stream-max-shift-mm`, `stream-outside-mm` and `stream-safe-z-mm` are the limits of the streaming emitter (see `stream`). The keys `apply-max-shift-mm`, `apply-min-z-mm` and `doubtful-readings` are the limits that `apply` keeps before it writes a program (see `apply_limits`). The keys `server_address`, `server_token`, `server_machine`, `server_timeout_s`, `server_retries`, `server_mdns` and `server_max_answer_mib` set the link to the EH3D server (see `server`). A line that makes no sense is an error that says its number.
+//! program are written with, `max-lines`, the most lines the levelled program may have, and `warn-shift-mm`, the correction of Z above which a warning is shown. The command line takes the same keys as options (`--decimals 3`, `--max-lines 5000`, `--warn-shift 0.3`), which win over the file. `a-axis-compensation` (`off` or `tilt`; `--a-compensation`) and `a-axis-radius-mm` (`--a-radius`) add to Z the tilt that the turn of the axis A brings, and `b-axis-compensation` and `b-axis-radius-mm` (`--b-compensation`, `--b-radius`) the same for the axis B, and `unknown-axis` (`assume-zero` or `refuse`; `--unknown-axis`) says what a move does that leaves out an axis the program has not set yet; the axis C turns about Z and needs none. `isocam-levelled` (`refuse` or `accept`) says what is done with a program that EH3D-ISOCAM already wrote along a height map. `relative-distances` and `inches` (`refuse` or `convert`; `--relative`, `--inches`) say whether G91 and G20 are refused or turned into absolute millimetres.`arcs` (`refuse` or `cut`; `--arcs`) and `arc-tolerance-mm` (`--arc-tolerance`) say whether an arc (G2, G3) is cut in straight pieces and how far a piece may stray from it. The keys `stream-min-z-mm`, `stream-max-shift-mm`, `stream-outside-mm` and `stream-safe-z-mm` are the limits of the streaming emitter (see `stream`). The keys `apply-max-shift-mm`, `apply-min-z-mm` and `doubtful-readings` are the limits that `apply` keeps before it writes a program (see `apply_limits`). The keys `server_address`, `server_token`, `server_machine`, `server_timeout_s`, `server_retries`, `server_mdns` and `server_max_answer_mib` set the link to the EH3D server (see `server`). A line that makes no sense is an error that says its number.
 
 use crate::apply_limits::{parse_doubtful, parse_max_shift, parse_min_z, ApplyLimits, Doubtful};
 use crate::arcs::{
@@ -12,7 +12,7 @@ use crate::arcs::{
 };
 use crate::gcode::{
     AAxisCompensation, ArcMode, Options, UnknownAxis, DEFAULT_DECIMALS, DEFAULT_MAX_OUTPUT_LINES,
-    MAX_A_RADIUS_MM, MAX_DECIMALS, MAX_OUTPUT_LINES_LIMIT, MIN_DECIMALS,
+    INCH_DECIMALS, MAX_A_RADIUS_MM, MAX_DECIMALS, MAX_OUTPUT_LINES_LIMIT, MIN_DECIMALS,
 };
 use crate::stream::{StreamLimits, MAX_STREAM_SAFE_Z_MM};
 
@@ -53,6 +53,10 @@ pub struct Settings {
     pub apply: ApplyLimits,
     /// Whether a program that EH3D-ISOCAM wrote along a height map is levelled all the same (`isocam-levelled = refuse` or `accept`; refused by default).
     pub accept_isocam_levelled: bool,
+    /// Whether relative distances (G91) are turned into absolute ones (`relative-distances = refuse` or `convert`; refused by default).
+    pub convert_relative: bool,
+    /// Whether inches (G20) are turned into millimetres (`inches = refuse` or `convert`; refused by default).
+    pub convert_inches: bool,
     /// A `stream` that did not stop but could not verify part of the job ends with 0, as it did before (`inconclusive-exit-zero = yes`); off (the default) ends with 1.
     pub inconclusive_exit_zero: bool,
 }
@@ -70,6 +74,8 @@ impl Settings {
         opts.arcs = self.arcs;
         opts.arc_tolerance_mm = self.arc_tolerance_mm;
         opts.accept_isocam_levelled = self.accept_isocam_levelled;
+        opts.convert_relative = self.convert_relative;
+        opts.convert_inches = self.convert_inches;
     }
 }
 
@@ -90,6 +96,8 @@ impl Default for Settings {
             stream: StreamLimits::default(),
             apply: ApplyLimits::default(),
             accept_isocam_levelled: false,
+            convert_relative: false,
+            convert_inches: false,
             inconclusive_exit_zero: false,
         }
     }
@@ -114,6 +122,15 @@ pub fn parse_arcs(text: &str) -> Result<ArcMode, String> {
         "refuse" => Ok(ArcMode::Refuse),
         "cut" => Ok(ArcMode::Cut),
         _ => Err(format!("arcs '{text}' must be refuse or cut")),
+    }
+}
+
+/// The value of `relative-distances` or `inches` as the file or the command line gives it: `refuse` or `convert`.
+pub fn parse_convert(key: &str, text: &str) -> Result<bool, String> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "refuse" => Ok(false),
+        "convert" => Ok(true),
+        _ => Err(format!("{key} '{text}' must be refuse or convert")),
     }
 }
 
@@ -327,6 +344,8 @@ pub fn parse(text: &str) -> Result<Settings, String> {
             }
             "arcs"
             | "isocam-levelled"
+            | "relative-distances"
+            | "inches"
             | "inconclusive-exit-zero"
             | "arc-tolerance-mm"
             | "stream-min-z-mm"
@@ -354,6 +373,10 @@ pub fn parse(text: &str) -> Result<Settings, String> {
                             }
                         }
                     }
+                    "relative-distances" => {
+                        settings.convert_relative = parse_convert(key, value).map_err(bad)?
+                    }
+                    "inches" => settings.convert_inches = parse_convert(key, value).map_err(bad)?,
                     "inconclusive-exit-zero" => {
                         settings.inconclusive_exit_zero = match value {
                             "yes" => true,
@@ -419,7 +442,7 @@ pub fn parse(text: &str) -> Result<Settings, String> {
 /// Every setting with its default, as a file that [`parse`] reads back.
 pub fn default_file() -> String {
     format!(
-        "# EH3D-AUTOLEVEL settings\n# decimals of X, Y and Z in the levelled program ({MIN_DECIMALS} to {MAX_DECIMALS})\ndecimals = {DEFAULT_DECIMALS}\n# the most lines the levelled program may have (1 to {MAX_OUTPUT_LINES_LIMIT})\nmax-lines = {DEFAULT_MAX_OUTPUT_LINES}\n# warn when the correction of Z passes this many mm up or down ({MIN_WARN_SHIFT_MM} to {MAX_WARN_SHIFT_MM}, 0 for no warning)\nwarn-shift-mm = 0\n# Z correction for the turn of axis A: off (nothing changes) or tilt (adds radius * (1 - cos A) to Z)\na-axis-compensation = off\n# distance in mm from the axis A to the point that is cut, used by tilt (-{MAX_A_RADIUS_MM} to {MAX_A_RADIUS_MM}, not 0 for tilt)\na-axis-radius-mm = 0\n# Z correction for the turn of axis B (a turn about Y): off or tilt, the same as for A; the axis C turns about Z and needs none\nb-axis-compensation = off\n# distance in mm from the axis B to the point that is cut, used by tilt (-{MAX_A_RADIUS_MM} to {MAX_A_RADIUS_MM}, not 0 for tilt)\nb-axis-radius-mm = 0\n# a move that leaves out X, Y or Z before the program has set it: assume-zero (the program starts at 0) or refuse (the program is refused with the number of the line)\nunknown-axis = assume-zero\n# show a point of the map that reads this many mm above or below what its neighbours give, as a doubtful reading (0 to {MAX_SPIKE_MM}, 0 for no check)\nspike-mm = {DEFAULT_SPIKE_MM}\n# a program that eh3d-isocam already wrote along a height map: refuse (a second correction would double it) or accept\nisocam-levelled = refuse\n# an arc (G2, G3): refuse (the program is refused with the number of the line) or cut (cut in straight pieces that follow the table)\narcs = refuse\n# the most that an arc may stray from its straight pieces, in mm ({MIN_ARC_TOLERANCE_MM} to {MAX_ARC_TOLERANCE_MM}); a piece is never longer than the segment either\narc-tolerance-mm = {DEFAULT_ARC_TOLERANCE_MM}\n# the streaming emitter stops when a corrected Z would go below this many mm (-1000 to 0)\nstream-min-z-mm = {}\n# it stops when the correction of Z passes this many mm either way (0 for no limit, otherwise {MIN_WARN_SHIFT_MM} to {MAX_WARN_SHIFT_MM})\nstream-max-shift-mm = {}\n# it stops when a move goes more than this many mm outside the measured area (0 to 100)\nstream-outside-mm = {}\n# the Z the tool is lifted to when the stream stops, before the correction (0 to {MAX_STREAM_SAFE_Z_MM})\nstream-safe-z-mm = {}\n# stream: a run that does not stop but could not verify part of the job (no move at all, the reference point outside the measured area) ends with 1; yes ends it with 0\ninconclusive-exit-zero = no\n# apply writes nothing when the correction of Z passes this many mm either way (0 for no limit, otherwise 0.001 to 100)\napply-max-shift-mm = {}\n# apply writes nothing when a corrected Z would go below this many mm (-1000 to 0)\napply-min-z-mm = {}\n# a map with doubtful readings (see spike-mm): refuse (apply writes nothing) or accept (it writes the program with a warning)\ndoubtful-readings = {}\n",
+        "# EH3D-AUTOLEVEL settings\n# decimals of X, Y and Z in the levelled program ({MIN_DECIMALS} to {MAX_DECIMALS})\ndecimals = {DEFAULT_DECIMALS}\n# the most lines the levelled program may have (1 to {MAX_OUTPUT_LINES_LIMIT})\nmax-lines = {DEFAULT_MAX_OUTPUT_LINES}\n# warn when the correction of Z passes this many mm up or down ({MIN_WARN_SHIFT_MM} to {MAX_WARN_SHIFT_MM}, 0 for no warning)\nwarn-shift-mm = 0\n# Z correction for the turn of axis A: off (nothing changes) or tilt (adds radius * (1 - cos A) to Z)\na-axis-compensation = off\n# distance in mm from the axis A to the point that is cut, used by tilt (-{MAX_A_RADIUS_MM} to {MAX_A_RADIUS_MM}, not 0 for tilt)\na-axis-radius-mm = 0\n# Z correction for the turn of axis B (a turn about Y): off or tilt, the same as for A; the axis C turns about Z and needs none\nb-axis-compensation = off\n# distance in mm from the axis B to the point that is cut, used by tilt (-{MAX_A_RADIUS_MM} to {MAX_A_RADIUS_MM}, not 0 for tilt)\nb-axis-radius-mm = 0\n# a move that leaves out X, Y or Z before the program has set it: assume-zero (the program starts at 0) or refuse (the program is refused with the number of the line)\nunknown-axis = assume-zero\n# show a point of the map that reads this many mm above or below what its neighbours give, as a doubtful reading (0 to {MAX_SPIKE_MM}, 0 for no check)\nspike-mm = {DEFAULT_SPIKE_MM}\n# a program that eh3d-isocam already wrote along a height map: refuse (a second correction would double it) or accept\nisocam-levelled = refuse\n# relative distances (G91): refuse (the program is refused with the number of the line) or convert (turned into absolute ones)\nrelative-distances = refuse\n# inches (G20): refuse or convert (turned into millimetres, written with {INCH_DECIMALS} decimals at least)\ninches = refuse\n# an arc (G2, G3): refuse (the program is refused with the number of the line) or cut (cut in straight pieces that follow the table)\narcs = refuse\n# the most that an arc may stray from its straight pieces, in mm ({MIN_ARC_TOLERANCE_MM} to {MAX_ARC_TOLERANCE_MM}); a piece is never longer than the segment either\narc-tolerance-mm = {DEFAULT_ARC_TOLERANCE_MM}\n# the streaming emitter stops when a corrected Z would go below this many mm (-1000 to 0)\nstream-min-z-mm = {}\n# it stops when the correction of Z passes this many mm either way (0 for no limit, otherwise {MIN_WARN_SHIFT_MM} to {MAX_WARN_SHIFT_MM})\nstream-max-shift-mm = {}\n# it stops when a move goes more than this many mm outside the measured area (0 to 100)\nstream-outside-mm = {}\n# the Z the tool is lifted to when the stream stops, before the correction (0 to {MAX_STREAM_SAFE_Z_MM})\nstream-safe-z-mm = {}\n# stream: a run that does not stop but could not verify part of the job (no move at all, the reference point outside the measured area) ends with 1; yes ends it with 0\ninconclusive-exit-zero = no\n# apply writes nothing when the correction of Z passes this many mm either way (0 for no limit, otherwise 0.001 to 100)\napply-max-shift-mm = {}\n# apply writes nothing when a corrected Z would go below this many mm (-1000 to 0)\napply-min-z-mm = {}\n# a map with doubtful readings (see spike-mm): refuse (apply writes nothing) or accept (it writes the program with a warning)\ndoubtful-readings = {}\n",
         StreamLimits::default().min_z_mm,
         StreamLimits::default().max_shift_mm,
         StreamLimits::default().outside_mm,

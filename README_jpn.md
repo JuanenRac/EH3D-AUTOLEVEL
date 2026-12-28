@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-autolevel`）で、コンピューター上で実行される 355 件のテストがあります：テーブルの高さマップで G コード プログラムの Z を補正し、移動を表面に沿った短い区間に分割します。ウィンドウ（`--features gui` でビルド）はG コード プログラムと高さマップを開き、テーブルを色付きメッシュで表示してその上に補正後のパスを重ね、書き出すが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
+**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-autolevel`）で、コンピューター上で実行される 364 件のテストがあります：テーブルの高さマップで G コード プログラムの Z を補正し、移動を表面に沿った短い区間に分割します。ウィンドウ（`--features gui` でビルド）はG コード プログラムと高さマップを開き、テーブルを色付きメッシュで表示してその上に補正後のパスを重ね、書き出すが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.2.4` |
 | 成熟度 | 機能する |
-| テスト | 355 |
+| テスト | 364 |
 | 技術スタック | Rust |
 | 実機での動作 | 未試験：ここにあるものは機械で動かしたことがありません |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | コア | 🟡 | テーブルの高さマップで G コード プログラムの Z を補正し、移動を表面に沿った短い区間に分割します。コンピューター上で通常入力と破損入力でテスト済み。実際のファイルの集まりでは未確認。 |
 | コマンドライン | 🟡 | `eh3d-autolevel` はライブラリと同じ関数を実行して結果を表示します。エラーはメッセージと 0 以外の終了コードで返ります。 |
-| テスト | 🟡 | 355 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプローブノードの障害を含む測定セッションのシミュレーション（障害の注入と復旧を含む）も含まれます。 |
+| テスト | 🟡 | 364 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプローブノードの障害を含む測定セッションのシミュレーション（障害の注入と復旧を含む）も含まれます。 |
 | セキュリティ | 🟡 | 安全な Rust のみ（`forbid(unsafe_code)`）。受け取ったファイルでパニックせず、不正な値は理由付きのエラーになります。独立したレビューはありません。 |
 | ウィンドウ | 🟠 | 作成済み（egui、`--features gui`）：プログラムと高さマップを開くかドロップ、テーブルのシミュレート、色付きメッシュのテーブルと補正後のパスの表示、拡大縮小と移動、補正の設定、書き出し。ロジックはテスト済みですが、まだビルドも画面での確認もしていません。 |
 | 実機 | 🔴 | 未試験：ここにあるものは機械で実行したことがありません。 |
@@ -62,7 +62,7 @@ GPL-3.0-or-later - see LICENSE
 
 * **プログラム**（`src/gcode.rs`）：切削移動（G1）は指定した長さ以下の区間に分割され、各区間の終点にマップが与える Z が付きます。早送り（G0）は Z がある場合のみ補正します。補正のゼロは、ジョブの Z を設定した基準点です。 補正のゼロ点は EH3D-ISOCAM と同じです：プログラムの深さに、その点のマップの高さから Z をゼロにした位置の高さを引いた値を加えます。EH3D-ISOCAM が高さマップに沿ってすでに書いたプログラムは、補正が二重にならないよう拒否します（`isocam-levelled = accept` で受け付けます）。
 * **表面**（`src/surface.rs`）：双線形（EH3D-COMMON のマップのもの）または双三次（Catmull-Rom）。双三次はすべての測定点を通り、湾曲したテーブルにより良く追従します。グリッドの外では最も近い端の高さを使います。 `correct` は測定範囲の外にある点を数えて警告します。基準点が範囲の外にある場合も同様です。
-* **拒否するもの**（行番号付き）：相対距離（G91）、インチ（G20）、円弧（G2、G3。`arcs = cut` の場合を除く）、G0 や G1 より前の移動、数値でない数値、書かれた座標でも補正後の座標でも 100 万 mm を超えるもの、10 万区間を超える移動、未測定の点があるマップ。
+* **拒否するもの**（行番号付き）：相対距離（G91。`relative-distances = convert` の場合を除く）、インチ（G20。`inches = convert` の場合を除く）、円弧（G2、G3。`arcs = cut` の場合を除く）、G0 や G1 より前の移動、数値でない数値、書かれた座標でも補正後の座標でも 100 万 mm を超えるもの、10 万区間を超える移動、未測定の点があるマップ。
 * **厳密なコマンドライン：** 書き間違えたオプション（`--powr`）や余分な語は無視されず、それを名指しするエラーになります。そうでないと、プログラムは既定値で出力を作ってしまいます。
 * **二度は補正しない：** 補正後のプログラムは、補正済みであることと使ったマップを示すコメント行（`(eh3d-autolevel VERSION map=HASH ref=X,Y 方式 seg=N)`）で始まります。この行を持つプログラムは行番号付きで拒否されます。もう一度補正するとテーブルの補正が二重に加わるためです。
 * **原点を動かすコードは拒否されます：** G10、G28、G30、G38、G43、G53、G92、および単純な移動でも位置を変えない設定でもない G コードは、行番号を示してプログラムを止めます（以前は Z0 への移動に変換されていました）。ドウェル（G4）とプログラムの先頭・末尾の `%` 行はそのまま通り、有限の高さを返さないマップは `Z NaN` を書かずに拒否されます。
@@ -107,6 +107,7 @@ EH3D-AUTOLEVEL は EH3D Fabrication Suite のプログラムの一つです。�
 * **`.eh3d` プロジェクト内の高さマップ**（`src/eh3dfile.rs`）：`project save-map` は既存プロジェクトのブランチ `autolevel/` のフォルダ `heightmaps/` にマップを保存し、`project maps` は一覧を表示し、`project load-map` は 1 つをファイルに書き戻します。書き込まれるのはそのブランチだけで、ファイルはマップでなければならず、疑わしい読み取りを含むマップは `--accept-doubtful` がなければ保存されず、1 プロジェクトに最大 64 件で、マップをプロジェクトの上に書くことはありません。戻したファイルは `apply` が他のマップと同じように確認します。
 * **検証、報告、模擬測定**（`src/report.rs`、`src/probe.rs`）：`check` は、すべての点が測定され、疑わしい値がない場合にのみマップ（またはプロジェクトの全マップ）を合格とし、不合格なら 1 で終了して 8 言語の報告を書き出します（`--report`、`--json`）。`apply`、`stream`、`info` は `.eh3d` プロジェクトもマップとして受け付け（複数ある場合は `--map-name`）、`project remove-map` でマップを削除できます。`probe-sim` は模擬テーブルを 1 点ずつ測定し、プローブの応答が悪い点を再試行し、疑わしい点を再測定し、中断したセッションを再開します（`--resume`）。すべてシミュレーションで、実際のプローブは読み取っていません。
 * **円弧の分割（既定ではオフ）：** 設定ファイルの `arcs = cut`（または `--arcs cut`）で、円弧（X と Y の平面の G2、G3。I と J、R、または全円）を、端点が円上にある直線の小片に分割します。`arc-tolerance-mm`（0.001〜1 mm、既定は 0.01、`--arc-tolerance`）は小片が円弧から外れてよい最大量で、小片はセグメント長より長くなりません。各小片の Z はマップがその端点について与える値になり、Z は円弧に沿って直線的に変化します（らせん）。中心がない、半径が小さすぎる、終点が円上にない円弧は、行番号付きで拒否されます。コンピュータ上でのみ試験済みです。
+* **相対距離、インチ、その他の平面：** `relative-distances = convert`（`--relative convert`）は G91 を絶対距離に、`inches = convert`（`--inches convert`）は G20 をミリメートル（小数 5 桁以上）に変換します。変換したプログラムの出力は、同じプログラムを絶対ミリメートルで書いた場合と完全に一致します。プログラムがまだ位置を指定していない軸の相対距離は拒否します。どちらも既定はオフです。`arcs = cut` では G18（オフセット K と I）と G19（J と K）の円弧も分割します。コメントが Latin-1 のプログラムも読み込み、その文字は `_` として書き出します。ウィンドウは `.eh3d` プロジェクトも高さマップとして開き、複数ある場合はどれかを尋ねます。コンピュータ上でのみ試験済みです。
 * **送信中の補正：** `eh3d-autolevel stream MAP.txt IN.nc` は、送信プログラムと同じように、プログラムを 1 行ずつ水平補正するエミッタに通して模擬機械へ送ります。ある行が測定範囲を `stream-outside-mm` を超えて外れる、`stream-min-z-mm` より下がる、Z の補正が `stream-max-shift-mm` を超える、または補正できない場合、スピンドルを止め工具を持ち上げて停止し、終了コード 1 で終わります。その行は何も送られません。上限と `stream-safe-z-mm` は設定ファイルのキーで、既定値は慎重です。実機には何も送らず、スイートの送信プログラムはまだこれを呼び出しません。 最後まで送れた場合でも、プログラムに動作がないときは判定できず、1 で終了します。これは合格ではありません。基準点が測定範囲の外にある場合は、何かを送る前に拒否され、`stream` は 1 で終了して何も残しません（`--out` は書き込まれず、`--json` もレポートを出力しません）。`--allow-reference-outside` を指定したときだけ実行が続き、判定できず 1 で終了します。補正後の座標が 1000000 mm を超えると、その行の番号を示して送信を止めます。設定ファイルの `inconclusive-exit-zero = yes` を指定するとこの実行は 0 で終了しますが、出力にはその旨が表示されます。
 * **開始位置：** `--start X,Y,Z` または `--start-report FILE`（保存した GRBL のステータス報告、または Marlin の `M114` の応答。スイートのコントローラクレートの読み取り処理で読みます）で、全軸が 0 と仮定する代わりに、プログラム開始時の工具位置を指定します。機械が報告する Z にはすでにテーブルの補正が含まれているため、プログラム自身の Z はそこから求めます。移動中またはアラーム中の機械や、ワークオフセットのない報告は位置を与えません。スイートの模擬 GRBL に対して試験済みで、実機ではありません。
 
@@ -125,8 +126,8 @@ EH3D-AUTOLEVEL は EH3D Fabrication Suite のプログラムの一つです。�
 ライブラリは `eh3d_autolevel`（`use eh3d_autolevel::...`）、コマンドラインは `eh3d-autolevel` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。サーバーモードを指定しない限り、ネットワークは使いません（「設定」の項を参照）。
 
 ```text
-eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
-eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
+eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
+eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
 eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in heightmaps/ of the branch autolevel/ of a .eh3d project
 eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps
 eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file
@@ -163,7 +164,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 テスト
 
-テストは 355 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
+テストは 364 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
 
 ## 🏗️ ビルドとリリース
 
@@ -206,6 +207,7 @@ EH3D-AUTOLEVEL/
 │   ├── fuzz.rs                                  固定シードのテスト：壊れたファイル、途中切れ、異常な数値
 │   ├── a_axis.rs                                A 軸による Z 補正、そのキーとオプションのテスト
 │   ├── arcs.rs                                  円弧の分割、その許容差、設定のテスト
+│   ├── convert.rs                               G91/G20、G18/G19 平面、Latin-1、プロジェクトのテスト
 │   ├── streaming.rs                             エミッタのテスト：安全停止、上限、終了コード 1 のコマンド
 │   ├── start_pos.rs                             模擬機械と報告から読む開始位置のテスト
 │   ├── rotary_axes.rs                           B 軸と C 軸、および深さを確認するシミュレーション機械のテスト

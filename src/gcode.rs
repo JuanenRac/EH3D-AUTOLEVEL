@@ -6,10 +6,13 @@
 //! Rewrites a G-code program so that the tool keeps the same depth into the board wherever the table is high or low: every cutting move (G1) is cut in pieces no longer than
 //! `max_segment_mm` and each piece gets the Z that the map gives for its end; a rapid move (G0) only has the Z corrected at its end when it has a Z word.
 //!
-//! What is supported: absolute millimetres (G90, G21) and straight moves (G0, G1), and arcs (G2, G3 in the plane of X and Y, see [`crate::arcs`]) when [`Options::arcs`] is
-//! [`ArcMode::Cut`]. What is refused, with the number of the line: relative distances (G91), inches (G20), arcs while they are not cut and a move before any G0 or G1. The program is
-//! assumed to start at X0 Y0 Z0 A0 B0 C0, or at [`Options::start`]. Outside the grid the height of the nearest edge is used. [`Leveller`] does the work one line at a time (the streaming
-//! emitter uses it) and [`correct`] feeds it a whole program.
+//! What is supported: absolute millimetres (G90, G21) and straight moves (G0, G1), and arcs (G2, G3 in the plane of X and Y or, with G18 and G19, of X and Z and of Y and Z; see
+//! [`crate::arcs`]) when [`Options::arcs`] is [`ArcMode::Cut`]. Relative distances (G91) and inches (G20) are refused unless [`Options::convert_relative`] and
+//! [`Options::convert_inches`] ask for them: the line is then rewritten as absolute millimetres before anything else is done with it, so the levelling is the same as for a program
+//! written that way. What is refused, with the number of the line: those two while they are not converted, arcs while they are not cut and a move before any G0 or G1. The program is
+//! assumed to start at X0 Y0 Z0 A0 B0 C0, or at [`Options::start`]; a relative distance of an axis that the program has not set is refused all the same, because the output is
+//! absolute. Outside the grid the height of the nearest edge is used. [`Leveller`] does the work one line at a time (the streaming emitter uses it) and [`correct`] feeds it a whole
+//! program.
 //!
 //! The rotary axes A, B and C are modal like the others: when a cutting move is cut in pieces their words are interpolated in a straight line between the value they had and the value
 //! the move gives, as X and Y are, and written with the same decimals; the height of the table comes from X and Y only. A program with no A, B or C is written as it always was.
@@ -123,7 +126,16 @@ pub struct Options {
     pub start: Option<[f64; 3]>,
     /// Whether a program that EH3D-ISOCAM wrote along a height map is levelled all the same (`false` by default: its Z already follows a table).
     pub accept_isocam_levelled: bool,
+    /// Whether relative distances (G91) are turned into absolute ones (`false` by default: they are refused).
+    pub convert_relative: bool,
+    /// Whether inches (G20) are turned into millimetres (`false` by default: they are refused). The coordinates are then written with [`INCH_DECIMALS`] decimals at least.
+    pub convert_inches: bool,
 }
+
+/// Millimetres in an inch.
+const MM_PER_INCH: f64 = 25.4;
+/// The fewest decimals of a program converted from inches: a number of inches with four decimals is a number of millimetres with five.
+pub const INCH_DECIMALS: usize = 5;
 
 impl Default for Options {
     fn default() -> Self {
@@ -142,6 +154,8 @@ impl Default for Options {
             arc_tolerance_mm: DEFAULT_ARC_TOLERANCE_MM,
             start: None,
             accept_isocam_levelled: false,
+            convert_relative: false,
+            convert_inches: false,
         }
     }
 }
@@ -478,6 +492,64 @@ fn refuse_hidden_commands(line: &str, n: usize) -> Result<(), String> {
     }
 }
 
+/// The two coordinates of a place that an arc of the plane draws, in the order that makes G2 clockwise seen from the positive end of the third axis.
+fn in_plane(plane: u8, p: (f64, f64, f64)) -> (f64, f64) {
+    match plane {
+        18 => (p.2, p.0),
+        19 => (p.1, p.2),
+        _ => (p.0, p.1),
+    }
+}
+
+fn unknown_start(n: usize, axis: char) -> String {
+    format!(
+        "line {n}: a relative distance of {axis} before the program has set where {axis} stands (an absolute move, or --start, has to come first)"
+    )
+}
+
+/// A converted number, with no more zeros than it needs.
+fn number(v: f64) -> String {
+    let s = format!("{v:.9}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+/// The comments of a line, `(...)` and `;...`, in order.
+fn comments(line: &str) -> Vec<&str> {
+    let mut found = Vec::new();
+    let (mut depth, mut start) = (0usize, 0usize);
+    for (at, c) in line.char_indices() {
+        match c {
+            ';' if depth == 0 => {
+                found.push(&line[at..]);
+                return found;
+            }
+            '(' => {
+                if depth == 0 {
+                    start = at;
+                }
+                depth += 1;
+            }
+            ')' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    found.push(&line[start..=at]);
+                }
+            }
+            _ => {}
+        }
+    }
+    // a comment that is not closed goes to the end of the line
+    if depth > 0 {
+        found.push(&line[start..]);
+    }
+    found
+}
+
 /// The coordinate that is written, when it is a number within the limit that the coordinates of the program have (the correction of a map with huge heights, or an arc of a huge radius, can
 /// take a piece out of them: it would be written with hundreds of digits, or as `inf`).
 fn within_limit(n: usize, axis: char, v: f64) -> Result<f64, String> {
@@ -562,11 +634,26 @@ pub fn mark_with_header(
     opts: &Options,
     source: Option<(&str, &str)>,
 ) -> String {
+    mark_with_source(
+        program,
+        map,
+        opts,
+        source.map(|(name, text)| (name, text.as_bytes())),
+    )
+}
+
+/// [`mark_with_header`] for a program whose file is not the bytes of its text (a Latin-1 file): the hash is of the bytes given.
+pub fn mark_with_source(
+    program: &str,
+    map: &HeightMap,
+    opts: &Options,
+    source: Option<(&str, &[u8])>,
+) -> String {
     let marked = mark(program, map, opts);
     let head = header(&Header {
         generator: "eh3d-autolevel",
         version: env!("CARGO_PKG_VERSION"),
-        source: source.map(|(name, text)| (name, sha256_hex(text.as_bytes()))),
+        source: source.map(|(name, bytes)| (name, sha256_hex(bytes))),
         tools: "as in the original program",
     });
     for lead in ["%\r\n", "%\n"] {
@@ -607,6 +694,15 @@ pub struct Leveller<'a> {
     known: [bool; 3],
     /// Where A, B and C stand (the program is assumed to start at 0).
     rot: [f64; 3],
+    /// Which of A, B and C the program has set so far.
+    known_rot: [bool; 3],
+    /// The plane of the arcs: 17 (X and Y), 18 (X and Z) or 19 (Y and Z).
+    plane: u8,
+    /// Whether the program is in relative distances (G91) and in inches (G20), when they are converted.
+    relative: bool,
+    inches: bool,
+    /// Whether any line was in inches: the coordinates are then written with more decimals.
+    was_inches: bool,
     /// Whether the centre of an arc is given as a place (G90.1) and not as an offset (G91.1, the default).
     arc_absolute: bool,
     report: Report,
@@ -669,6 +765,11 @@ impl<'a> Leveller<'a> {
             pos: (0.0, 0.0, 0.0),
             known: [false; 3],
             rot: [0.0; 3],
+            known_rot: [false; 3],
+            plane: 17,
+            relative: false,
+            inches: false,
+            was_inches: false,
             arc_absolute: false,
             report: Report {
                 shift_min: f64::INFINITY,
@@ -753,7 +854,6 @@ impl<'a> Leveller<'a> {
     /// Levels the line number `n` (from 1) and appends what it becomes to `out`, each line ending in a line feed. On an error nothing is appended for this line.
     pub fn feed(&mut self, n: usize, raw: &str, out: &mut String) -> Result<(), String> {
         let opts = self.opts;
-        let d = opts.decimals;
         let tilt = opts.a_compensation == AAxisCompensation::Tilt;
         let tilt_b = opts.b_compensation == AAxisCompensation::Tilt;
         refuse_hidden_commands(raw, n)?;
@@ -770,6 +870,14 @@ impl<'a> Leveller<'a> {
             out.push('\n');
             return Ok(());
         }
+        // inches and relative distances that are converted: the rest of the work sees the line in absolute millimetres
+        let converted = self.converted(n, raw)?;
+        let raw: &str = converted.as_deref().unwrap_or(raw);
+        let d = if self.was_inches {
+            opts.decimals.max(INCH_DECIMALS)
+        } else {
+            opts.decimals
+        };
         let w = words(raw, n)?;
         refuse_repeated(&w, n)?;
         let mut moves_here = false;
@@ -804,16 +912,28 @@ impl<'a> Leveller<'a> {
                     } else if v == 91.1 {
                         self.arc_absolute = false;
                     }
+                    if v == 17.0 {
+                        self.plane = 17;
+                    }
+                    kept.push(format!("G{}", fmt(v)));
+                }
+                // the other two planes matter only to arcs, so they are taken only when arcs are cut
+                ('G', v) if (v == 18.0 || v == 19.0) && opts.arcs == ArcMode::Cut => {
+                    self.plane = v as u8;
                     kept.push(format!("G{}", fmt(v)));
                 }
                 // a dwell takes its time in P (or X on some controllers): the line is not a move
                 ('G', 4.0) => dwell = true,
                 ('G', 91.0) => {
                     return Err(format!(
-                        "line {n}: relative distances (G91) are not supported"
+                        "line {n}: relative distances (G91) are not supported (relative-distances = convert in the settings file converts them)"
                     ))
                 }
-                ('G', 20.0) => return Err(format!("line {n}: inches (G20) are not supported")),
+                ('G', 20.0) => {
+                    return Err(format!(
+                        "line {n}: inches (G20) are not supported (inches = convert in the settings file converts them)"
+                    ))
+                }
                 ('G', v) if v == 93.0 || v == 95.0 => {
                     return Err(format!(
                         "line {n}: G{} is not supported: it changes what F means [{}]",
@@ -831,7 +951,7 @@ impl<'a> Leveller<'a> {
                 // turning it into a plain move would be wrong, and dropping it would change the program
                 ('G', v) => {
                     return Err(format!(
-                        "line {n}: G{} is not supported (only G0, G1, G2 and G3 with arcs = cut, G4, G17, G21, G40, G49, G54-G59, G61, G64, G80, G90, G90.1, G91.1 and G94 are)",
+                        "line {n}: G{} is not supported (only G0, G1, G2, G3, G18 and G19 with arcs = cut, G4, G17, G21, G40, G49, G54-G59, G61, G64, G80, G90, G90.1, G91.1 and G94 are)",
                         fmt(v)
                     ))
                 }
@@ -856,12 +976,27 @@ impl<'a> Leveller<'a> {
         if cancels {
             mode = None;
         }
-        // a full circle has no X or Y: its centre or radius is what says it is a move
-        if !dwell
-            && matches!(mode, Some(2 | 3))
-            && w.iter().any(|(l, _)| matches!(l, 'I' | 'J' | 'R'))
-        {
-            moves_here = true;
+        // the two words that give the centre of an arc in the plane in force, and the one that does not belong to it
+        let (offset_u, offset_v, stray) = match self.plane {
+            18 => ('K', 'I', Some('J')),
+            19 => ('J', 'K', Some('I')),
+            _ => ('I', 'J', None),
+        };
+        if !dwell && matches!(mode, Some(2 | 3)) {
+            if let Some(stray) = stray {
+                if w.iter().any(|&(l, _)| l == stray) {
+                    return Err(format!(
+                        "line {n}: the word {stray} is not of the plane of the arc (G{})",
+                        self.plane
+                    ));
+                }
+            }
+            // a full circle has no X or Y: its centre or radius is what says it is a move
+            if w.iter()
+                .any(|&(l, _)| l == offset_u || l == offset_v || l == 'R')
+            {
+                moves_here = true;
+            }
         }
         if !moves_here {
             // a line with only rotary words (`G1 A30`) moves the rotary axes: the next cut starts where they stand
@@ -869,6 +1004,7 @@ impl<'a> Leveller<'a> {
                 for (k, &c) in ROTARY.iter().enumerate() {
                     if let Some((_, v)) = w.iter().rev().find(|(l, _)| *l == c) {
                         self.rot[k] = *v;
+                        self.known_rot[k] = true;
                     }
                 }
             }
@@ -914,14 +1050,20 @@ impl<'a> Leveller<'a> {
             }
             Some(
                 Arc::from_words(
-                    (pos.0, pos.1),
-                    (target.0, target.1),
-                    (find('I'), find('J')),
+                    in_plane(self.plane, pos),
+                    in_plane(self.plane, target),
+                    (find(offset_u), find(offset_v)),
                     find('R'),
                     m == 3,
                     self.arc_absolute,
                 )
-                .map_err(|e| format!("line {n}: {e}"))?,
+                .map_err(|e| {
+                    let e = e
+                        .replace("I and J", &format!("{offset_u} and {offset_v}"))
+                        .replace("I or J", &format!("{offset_u} or {offset_v}"))
+                        .replace("I nor J", &format!("{offset_u} nor {offset_v}"));
+                    format!("line {n}: {e}")
+                })?,
             )
         } else {
             None
@@ -1041,16 +1183,24 @@ impl<'a> Leveller<'a> {
             };
             for k in 1..=pieces {
                 let t = k as f64 / pieces as f64;
-                let (x, y) = match &arc {
-                    // the last piece ends exactly where the arc says
-                    Some(a) if k < pieces => a.point(t),
-                    Some(_) => (target.0, target.1),
-                    None => (
-                        pos.0 + (target.0 - pos.0) * t,
-                        pos.1 + (target.1 - pos.1) * t,
-                    ),
+                let line_point = (
+                    pos.0 + (target.0 - pos.0) * t,
+                    pos.1 + (target.1 - pos.1) * t,
+                    pos.2 + (target.2 - pos.2) * t,
+                );
+                // an arc draws two axes of its plane, the third goes in a straight line; the last piece ends exactly where the arc says
+                let (x, y, z) = match &arc {
+                    Some(a) if k < pieces => {
+                        let (u, v) = a.point(t);
+                        match self.plane {
+                            18 => (v, line_point.1, u),
+                            19 => (line_point.0, u, v),
+                            _ => (u, v, line_point.2),
+                        }
+                    }
+                    Some(_) => target,
+                    None => line_point,
                 };
-                let z = pos.2 + (target.2 - pos.2) * t;
                 // the piece ends with A where the move puts it (interpolated when it is cut in pieces)
                 let a_here = match a_from {
                     Some((_, to)) if k == pieces => to,
@@ -1111,9 +1261,86 @@ impl<'a> Leveller<'a> {
         for &(c, _, to) in &rotary {
             if let Some(k) = ROTARY.iter().position(|&r| r == c) {
                 self.rot[k] = to;
+                self.known_rot[k] = true;
             }
         }
         Ok(())
+    }
+
+    /// The line `raw` rewritten in absolute millimetres when it is in inches or in relative distances that are converted; `None` when it is left as it is. A word that is a length
+    /// (X, Y, Z, I, J, K, R and the feed F) is multiplied by 25.4 in inches; a relative X, Y, Z, A, B or C is added to the place the program stands at, which the program has to have
+    /// set. The comments are kept after the words.
+    fn converted(&mut self, n: usize, raw: &str) -> Result<Option<String>, String> {
+        let (opt_relative, opt_inches) = (self.opts.convert_relative, self.opts.convert_inches);
+        if !(opt_relative || opt_inches) {
+            return Ok(None);
+        }
+        let w = words(raw, n)?;
+        let has = |v: f64| w.iter().any(|&(l, x)| l == 'G' && x == v);
+        for (a, b, on) in [(20.0, 21.0, opt_inches), (90.0, 91.0, opt_relative)] {
+            if on && has(a) && has(b) {
+                return Err(format!(
+                    "line {n}: two codes of the same group on one line: a controller refuses it [word-repeated]"
+                ));
+            }
+        }
+        let code_here = (opt_inches && has(20.0)) || (opt_relative && has(91.0));
+        if opt_inches && has(20.0) {
+            (self.inches, self.was_inches) = (true, true);
+        } else if opt_inches && has(21.0) {
+            self.inches = false;
+        }
+        if opt_relative && has(91.0) {
+            self.relative = true;
+        } else if opt_relative && has(90.0) {
+            self.relative = false;
+        }
+        if !(code_here || self.inches || self.relative) {
+            return Ok(None);
+        }
+        // in a dwell, X is a time and not a length
+        let dwell = has(4.0);
+        let scale = if self.inches { MM_PER_INCH } else { 1.0 };
+        let pos = [self.pos.0, self.pos.1, self.pos.2];
+        let mut out = Vec::with_capacity(w.len());
+        for &(letter, value) in &w {
+            let value = match letter {
+                'G' if opt_inches && value == 20.0 => 21.0,
+                'G' if opt_relative && value == 91.0 => 90.0,
+                'X' | 'Y' | 'Z' if !dwell => {
+                    let k = match letter {
+                        'X' => 0,
+                        'Y' => 1,
+                        _ => 2,
+                    };
+                    if !self.relative {
+                        value * scale
+                    } else if self.known[k] {
+                        pos[k] + value * scale
+                    } else {
+                        return Err(unknown_start(n, letter));
+                    }
+                }
+                'A' | 'B' | 'C' if self.relative && !dwell => {
+                    let k = ROTARY.iter().position(|&r| r == letter).unwrap_or(0);
+                    if !self.known_rot[k] {
+                        return Err(unknown_start(n, letter));
+                    }
+                    self.rot[k] + value
+                }
+                'I' | 'J' | 'K' | 'R' | 'F' => value * scale,
+                _ => value,
+            };
+            out.push(format!("{letter}{}", number(value)));
+        }
+        let mut line = out.join(" ");
+        for comment in comments(raw) {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(comment);
+        }
+        Ok(Some(line))
     }
 
     /// Counts a line that goes on as it is written, when its comment holds a character GRBL obeys at once.

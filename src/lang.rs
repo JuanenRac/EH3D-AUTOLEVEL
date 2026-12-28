@@ -126,6 +126,7 @@ pub enum Msg {
     ProjectFull,
     ProjectNoMaps,
     ProjectMapNameNeeded,
+    ProjectPickMap,
     MapIsProject,
     OutputIsProject,
     MapFileExists,
@@ -146,7 +147,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 103] = [
+    pub const ALL: [Msg; 104] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -233,6 +234,7 @@ impl Msg {
         Msg::ProjectFull,
         Msg::ProjectNoMaps,
         Msg::ProjectMapNameNeeded,
+        Msg::ProjectPickMap,
         Msg::MapIsProject,
         Msg::OutputIsProject,
         Msg::MapFileExists,
@@ -1114,6 +1116,16 @@ impl Msg {
                 "{0}: プロジェクトには高さマップが {1} 個あります。--map-name で指定してください: {2}",
                 "{0}：项目中有 {1} 个高度图；请用 --map-name 指定一个：{2}",
                 "{0}: o projeto guarda {1} mapas de alturas; indique um com --map-name: {2}",
+            ],
+            Msg::ProjectPickMap => [
+                "{0} keeps several height maps: choose one",
+                "{0} guarda varios mapas de alturas: elija uno",
+                "{0} enthält mehrere Höhenkarten: eine auswählen",
+                "{0} contient plusieurs cartes de hauteurs : choisissez-en une",
+                "{0} contiene più mappe delle altezze: sceglierne una",
+                "{0} には高さマップが複数あります。1 つ選んでください",
+                "{0} 中有多个高度图：请选择一个",
+                "{0} guarda vários mapas de alturas: escolha um",
             ],
             Msg::MapIsProject => [
                 "{0}: the map is the project",

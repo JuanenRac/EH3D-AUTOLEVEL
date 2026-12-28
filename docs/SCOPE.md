@@ -9,7 +9,7 @@ The program of the suite that takes a G-code program in absolute millimetres and
 ## What it does
 
 * Cuts each cutting move (G1) into pieces no longer than a chosen length and gives each piece the Z of the table at its end, with a bilinear or a bicubic surface; a rapid move (G0) is corrected only when it has a Z word.
-* Refuses, with the number of the line, what it cannot level without guessing: relative distances, inches, arcs unless the setting says to cut them, codes that move the origin, a move before any G0 or G1 and a number that is not a number.
+* Refuses, with the number of the line, what it cannot level without guessing: relative distances and inches unless the settings say to convert them, arcs unless the setting says to cut them, codes that move the origin, a move before any G0 or G1 and a number that is not a number.
 * Marks the program it writes, so that a program that carries the mark is refused when it is levelled again, and writes the standard header of the suite before the mark.
 * Interpolates the rotary words A, B and C along each piece and, when asked, adds the Z compensation that the turn of A or B brings.
 * Describes a map (area, spacing, tilt, roughness, doubtful readings, points not measured) and makes a simulated one with noise and a bad point; `--json` gives the result as one object for other programs.

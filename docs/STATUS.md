@@ -6,7 +6,7 @@ EH3D-AUTOLEVEL is a working program on a computer: a library (`eh3d_autolevel`),
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 66 requirements: 57 implemented, 7 prototype, 2 planned and 0 validated. By progress: 57 done, 7 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 70 requirements: 61 implemented, 7 prototype, 2 planned and 0 validated. By progress: 61 done, 7 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 

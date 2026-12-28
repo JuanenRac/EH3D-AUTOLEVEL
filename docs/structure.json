@@ -297,6 +297,19 @@
           }
         },
         {
+          "name": "convert.rs",
+          "desc": {
+            "en": "tests of G91/G20, the planes G18/G19, Latin-1 and projects",
+            "es": "pruebas de G91/G20, los planos G18/G19, Latin-1 y proyectos",
+            "de": "Tests zu G91/G20, den Ebenen G18/G19, Latin-1 und Projekten",
+            "fr": "tests de G91/G20, des plans G18/G19, du Latin-1 et des projets",
+            "it": "test di G91/G20, dei piani G18/G19, del Latin-1 e dei progetti",
+            "ja": "G91/G20、G18/G19 平面、Latin-1、プロジェクトのテスト",
+            "zh": "G91/G20、G18/G19 平面、Latin-1 和项目的测试",
+            "pt": "testes de G91/G20, dos planos G18/G19, do Latin-1 e projetos"
+          }
+        },
+        {
           "name": "streaming.rs",
           "desc": {
             "en": "tests of the emitter: the safe stop, the limits and the command with the code 1",

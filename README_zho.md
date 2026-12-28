@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-autolevel`），有 355 个在电脑上运行的测试：用工作台高度图修正 G 代码程序的 Z 值，并把移动切成沿表面的小段。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序和高度图，把工作台显示为彩色网格并在其上叠加校平后的路径，还能导出，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-autolevel`），有 364 个在电脑上运行的测试：用工作台高度图修正 G 代码程序的 Z 值，并把移动切成沿表面的小段。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序和高度图，把工作台显示为彩色网格并在其上叠加校平后的路径，还能导出，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.4` |
 | 成熟度 | 可用 |
-| 测试 | 355 |
+| 测试 | 364 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 用工作台高度图修正 G 代码程序的 Z 值，并把移动切成沿表面的小段；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-autolevel` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 355 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对含探测节点故障的探测会话的固定种子模拟，含注入故障与恢复。 |
+| 测试 | 🟡 | 364 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对含探测节点故障的探测会话的固定种子模拟，含注入故障与恢复。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序和高度图、模拟工作台、以彩色网格查看工作台和校平后的路径、缩放和平移、设置校平参数、导出；其逻辑已测试，但尚未构建，也尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -62,7 +62,7 @@ GPL-3.0-or-later - see LICENSE
 
 * **程序**（`src/gcode.rs`）：切削移动（G1）被切成不超过所选长度的小段，每段的终点由高度图给出 Z；快速移动（G0）只有带 Z 时才修正。修正的零点是一个参考点，即设定作业 Z 的位置。 修正的零点与 EH3D-ISOCAM 相同：程序深度加上该点的高度图高度减去 Z 对零处的高度。EH3D-ISOCAM 已按高度图写出的程序会被拒绝，以免修正被施加两次（`isocam-levelled = accept` 可照样接受）。
 * **表面**（`src/surface.rs`）：双线性（EH3D-COMMON 中高度图自带的）或双三次（Catmull-Rom），后者经过每个测量点，更贴合弯曲的工作台；网格之外使用最近边缘的高度。 `correct` 会统计落在测量区域之外的点并给出警告；参考点在区域之外时同样如此。
-* **会被拒绝的内容**（带行号）：相对坐标（G91）、英寸（G20）、圆弧（G2、G3；使用 `arcs = cut` 时除外）、出现在任何 G0 或 G1 之前的移动、不是数字的数字、写入或修正后超过一百万毫米的坐标、会产生十万段以上的移动，以及含有未测量点的高度图。
+* **会被拒绝的内容**（带行号）：相对坐标（G91；使用 `relative-distances = convert` 时除外）、英寸（G20；使用 `inches = convert` 时除外）、圆弧（G2、G3；使用 `arcs = cut` 时除外）、出现在任何 G0 或 G1 之前的移动、不是数字的数字、写入或修正后超过一百万毫米的坐标、会产生十万段以上的移动，以及含有未测量点的高度图。
 * **严格的命令行：** 写错的选项（`--powr`）或多余的词会产生指明它的错误，而不是被忽略；否则程序会用默认值生成输出。
 * **绝不调平两次：** 修正后的程序以一行注释（`(eh3d-autolevel VERSION map=HASH ref=X,Y 方法 seg=N)`）开头，说明它已被调平以及用的是哪张地图；带有这一行的程序会连同行号被拒绝，因为再次修正会把工作台的修正加两遍。
 * **会移动原点的代码会被拒绝：** G10、G28、G30、G38、G43、G53、G92 以及任何既不是普通移动、也不是不改变位置的设置的 G 代码，都会连同行号一起中止程序（以前它们会被变成移动到 Z0）；暂停（G4）以及程序开头和结尾的 `%` 行原样通过，而没有有限高度的地图会被拒绝，不会写出 `Z NaN`。
@@ -107,6 +107,7 @@ EH3D-AUTOLEVEL 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **`.eh3d` 项目内的高度图**（`src/eh3dfile.rs`）：`project save-map` 把高度图存入已有项目 `autolevel/` 分支的 `heightmaps/` 文件夹，`project maps` 列出它们，`project load-map` 把其中一个写回文件。只写这一个分支，文件必须是高度图，含可疑读数的高度图除非给出 `--accept-doubtful` 否则不保存，一个项目最多保存 64 个，高度图绝不会写到项目文件之上。取回的文件由 `apply` 像其他高度图一样检查。
 * **验证、报告与模拟探测**（`src/report.rs`、`src/probe.rs`）：只有当所有点都已测量且没有可疑读数时，`check` 才判定地图（或项目中的所有地图）通过，否则以 1 退出，并写出八种语言的报告（`--report`、`--json`）。`apply`、`stream`、`info` 也接受 `.eh3d` 项目作为地图（含多个时用 `--map-name`），`project remove-map` 删除地图。`probe-sim` 逐点测量模拟工作台，对探头应答不良的点重试，重新测量可疑点，并可继续被中断的过程（`--resume`）。一切都是模拟的：没有读取过任何真实探头。
 * **把圆弧切成小段（默认关闭）：** 在设置文件中写 `arcs = cut`（或使用 `--arcs cut`），圆弧（X 与 Y 平面内的 G2、G3，可用 I 和 J、R 或整圆）会被切成端点都在圆上的直线小段；`arc-tolerance-mm`（0.001 到 1 mm，默认 0.01，`--arc-tolerance`）是小段偏离圆弧的最大距离，小段也不会比分段长度更长，每一小段的 Z 取高度图在其端点给出的值，Z 沿圆弧按直线变化（螺旋线）。没有圆心、半径太小或终点不在圆上的圆弧会连同行号一起被拒绝。仅在计算机上试验过。
+* **相对坐标、英寸和其他平面：** `relative-distances = convert`（`--relative convert`）把 G91 转换为绝对坐标，`inches = convert`（`--inches convert`）把 G20 转换为毫米（至少 5 位小数）；转换后的程序与直接用绝对毫米编写的同一程序输出完全相同，程序尚未设定过的轴上的相对距离会被拒绝。两者默认关闭。使用 `arcs = cut` 时，G18（偏移 K 和 I）和 G19（J 和 K）的圆弧也会被切分。注释为 Latin-1 编码的程序可以读取，这些字符写成 `_`。窗口也能把 `.eh3d` 项目作为高度图打开，项目中有多个时会询问使用哪一个。仅在计算机上试验过。
 * **发送过程中的修正：** `eh3d-autolevel stream MAP.txt IN.nc` 让程序经过一个逐行调平的发射器，就像发送程序那样，送入模拟机器。当某一行超出测量区域超过 `stream-outside-mm`、会低于 `stream-min-z-mm`、Z 修正超过 `stream-max-shift-mm` 或无法调平时，它会停止，主轴关闭、刀具抬起，并以退出码 1 结束；该行的任何内容都不会被发送。这些上限和 `stream-safe-z-mm` 是设置文件中的键，默认值偏保守。不会向真实机器发送任何内容，套件的发送程序也尚未调用它。 即使发送到了末尾，如果程序没有任何移动，结果仍无法定论，并以 1 结束：这不算通过。参考点位于测量区域之外时，在发送任何内容之前就会被拒绝：`stream` 以 1 结束且不保留任何内容（不写入 `--out`，`--json` 也不输出报告），除非给出 `--allow-reference-outside`；给出后运行会继续，但仍无法定论，以 1 结束。修正后的坐标超过 1000000 mm 时，会带着该行的行号停止发送。在设置文件中写 `inconclusive-exit-zero = yes` 可让这样的运行以 0 结束，输出仍会说明。
 * **起始位置：** `--start X,Y,Z` 或 `--start-report FILE`（保存的 GRBL 状态报告，或 Marlin 对 `M114` 的回答，使用套件控制器库的读取器读取）说明程序开始时刀具所在的位置，而不是假定每个轴都为 0；机器报告的 Z 已经包含工作台的修正，因此程序自身的 Z 由它推算。正在运动或处于报警状态的机器，或没有工作偏移的报告，不会给出位置。已对套件的模拟 GRBL 试验，未对真实机器试验。
 
@@ -125,8 +126,8 @@ EH3D-AUTOLEVEL 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 库为 `eh3d_autolevel`（`use eh3d_autolevel::...`），命令行为 `eh3d-autolevel`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。除非要求使用服务器模式（见“配置”一节），否则不会使用网络。
 
 ```text
-eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
-eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
+eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--json]
+eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--arcs refuse|cut] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
 eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in heightmaps/ of the branch autolevel/ of a .eh3d project
 eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps
 eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file
@@ -163,7 +164,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 测试
 
-测试套件有 355 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 364 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -206,6 +207,7 @@ EH3D-AUTOLEVEL/
 │   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
 │   ├── a_axis.rs                                A 轴的 Z 修正、其键和选项的测试
 │   ├── arcs.rs                                  圆弧切分、容差及其设置的测试
+│   ├── convert.rs                               G91/G20、G18/G19 平面、Latin-1 和项目的测试
 │   ├── streaming.rs                             发射器测试：安全停止、上限以及退出码 1 的命令
 │   ├── start_pos.rs                             从模拟机器和报告读取起始位置的测试
 │   ├── rotary_axes.rs                           B、C 轴以及检查深度的模拟机器的测试
