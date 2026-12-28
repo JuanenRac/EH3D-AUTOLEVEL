@@ -305,8 +305,8 @@ fn what_cannot_be_told_is_refused_with_its_line() {
     assert!(e.contains("several turns"), "{e}");
     let e = refused("G0 X10 Y0\nG3 I0 J0\n", &cut);
     assert!(e.contains("radius of the arc is 0"), "{e}");
-    // the other planes and the rest of what is refused stay refused
-    assert!(refused("G18\nG0 X0 Y0\nG2 X5 Z5 I2\n", &cut).contains("G18 is not supported"));
+    // an offset of another plane and the rest of what is refused stay refused
+    assert!(refused("G18\nG0 X0 Y0\nG2 X5 Z5 J2\n", &cut).contains("not of the plane"));
     assert!(refused("G91\nG0 X10 Y0\n", &cut).contains("G91"));
     // the tolerance is checked wherever the options come from
     let bad = cutting(0.0, 1.0);

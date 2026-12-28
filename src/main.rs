@@ -14,7 +14,7 @@ use eh3d_autolevel::apply_limits::{self, ApplyLimits, Doubtful};
 use eh3d_autolevel::config;
 use eh3d_autolevel::eh3dfile::{self, MapError};
 use eh3d_autolevel::gcode::{
-    a_axis_notice, b_axis_notice, correct, mark_with_header, outside_warning, realtime_warning,
+    a_axis_notice, b_axis_notice, correct, mark_with_source, outside_warning, realtime_warning,
     report_json, shift_warning, Options,
 };
 use eh3d_autolevel::lang::{fill, Lang, Msg};
@@ -24,7 +24,9 @@ use eh3d_autolevel::server;
 use eh3d_autolevel::start;
 use eh3d_autolevel::stream::{send_program, SimMachine, StreamLimits};
 use eh3d_autolevel::surface::{map_json, missing, rms_from_plane, spike_text, spikes, Method};
-use eh3d_autolevel::window::{read_limited, write_atomic, MAX_FILE_BYTES};
+use eh3d_autolevel::window::{
+    self, read_limited, read_program, source_bytes, write_atomic, MAX_FILE_BYTES,
+};
 use eh3d_levelling::{simulated_table, Grid, HeightMap};
 use eh3d_serverclient::Settings as LinkSettings;
 use std::env;
@@ -32,8 +34,8 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the height map of the table
 
-  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--map-name NAME] [--json]
-  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--map-name NAME] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
+  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--map-name NAME] [--json]
+  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--map-name NAME] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
   eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in the folder heightmaps/ of the branch autolevel/ of a .eh3d project (the project must exist)
   eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps, with the points measured of each
   eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file (never over the project)
@@ -59,24 +61,28 @@ apply also writes nothing (and a dry run fails) when the correction of Z passes 
 --warn-shift MM (0 by default: no warning; otherwise 0.001 to 100) shows a warning on the error output when the correction of Z passes MM up or down; the program is written all the same. The key in the file is `warn-shift-mm`.
 --a-compensation tilt (off by default) adds r * (1 - cos A) to Z for the turn of the axis A, with r from --a-radius MM (-1000 to 1000, not 0); the keys of the file are `a-axis-compensation` and `a-axis-radius-mm`, and the options win over the file. The axis B (a turn about Y) has the same with --b-compensation tilt and --b-radius MM (`b-axis-compensation`, `b-axis-radius-mm`) and the two add up; the axis C turns about Z and needs none (its words are carried like A and B). A notice on the error output says when it was applied.
 A, B and C are interpolated like X and Y when a cutting move is cut in pieces.
---arcs cut (refuse by default; key `arcs`) cuts an arc (G2, G3 in the plane of X and Y, with I and J or with R) in straight pieces that follow the table; --arc-tolerance MM (key `arc-tolerance-mm`, 0.001 to 1, 0.01 by default) is the most a piece may stray from the arc, and a piece is never longer than --segment either.
+--arcs cut (refuse by default; key `arcs`) cuts an arc (G2, G3 with R or with the two offsets of its plane: I and J for X and Y, and with G18 K and I, with G19 J and K) in straight pieces that follow the table; --arc-tolerance MM (key `arc-tolerance-mm`, 0.001 to 1, 0.01 by default) is the most a piece may stray from the arc, and a piece is never longer than --segment either.
 --start X,Y,Z says where the tool stands when the program starts (as the machine reports it, so with the correction of the table in Z); --start-report FILE reads it from a saved status report of GRBL or answer to M114 of Marlin. Without either the program is taken to start at 0 on every axis.
 stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 1 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine. stream refuses, as apply does, when the reference point (--ref) is outside the measured area: it ends with 1, says how far outside the point is and keeps nothing (--out is not written); --allow-reference-outside lets it run. A stream that does not stop is still inconclusive, and ends with 1, when the program has
 no move or, with that option, the reference point is outside the measured area; inconclusive-exit-zero = yes in the file of --config ends it with 0.
 Where apply, stream, info and check take MAP.txt they also take a PROJECT.eh3d: its only height map, or the one named with --map-name.
 probe-sim asks a simulated probe for every point, tries a point again up to --attempts times (3 by default, 1 to 10), measures each doubtful point once more and never writes over a file unless --resume is given, which carries on with a half measured map of the same grid. --fault happens once at its point (spike adds 1 mm unless MM says otherwise) and can be repeated; --stop-after N cuts the session after N readings. Nothing is read from a real probe.
-MAP.txt is the file that the probe of the suite writes (first line: levelling 1). Absolute millimetres; straight moves, and arcs when --arcs cut is given; G91 and G20 are refused with their line.";
+--relative convert (key `relative-distances`) turns relative distances (G91) into absolute ones and --inches convert (key `inches`) inches (G20) into millimetres, written with 5 decimals at least; both are off by default, and the program is then refused with its line.
+MAP.txt is the file that the probe of the suite writes (first line: levelling 1). Absolute millimetres; straight moves, and arcs when --arcs cut is given.";
 
 /// The text of a file given on the command line, with the same size limit as the window.
 fn read_text(path: &str) -> Result<String, String> {
     read_limited(std::path::Path::new(path), MAX_FILE_BYTES)
 }
 
+/// The text of a G-code program given on the command line, and whether it was read as Latin-1.
+fn read_program_file(path: &str) -> Result<(String, bool), String> {
+    read_program(std::path::Path::new(path), MAX_FILE_BYTES)
+}
+
 /// Whether a path names a project of the suite, by its extension.
 fn is_project(path: &str) -> bool {
-    std::path::Path::new(path)
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("eh3d"))
+    window::is_project(std::path::Path::new(path))
 }
 
 fn map_error(e: MapError) -> String {
@@ -191,10 +197,16 @@ fn stem_of(path: &str) -> String {
         .to_string()
 }
 
-/// The options about arcs and about where the program starts, taken out of `args` (they win over the settings file).
+/// The options about arcs, about relative distances and inches, and about where the program starts, taken out of `args` (they win over the settings file).
 fn take_arc_and_start_options(args: &mut Vec<String>, opts: &mut Options) -> Result<(), String> {
     if let Some(a) = flag(args, "--arcs")? {
         opts.arcs = config::parse_arcs(&a).map_err(|e| format!("--arcs: {e}"))?;
+    }
+    if let Some(v) = flag(args, "--relative")? {
+        opts.convert_relative = config::parse_convert("--relative", &v)?;
+    }
+    if let Some(v) = flag(args, "--inches")? {
+        opts.convert_inches = config::parse_convert("--inches", &v)?;
     }
     if let Some(t) = flag(args, "--arc-tolerance")? {
         opts.arc_tolerance_mm = eh3d_autolevel::arcs::parse_tolerance(&t)
@@ -251,7 +263,7 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
         never_over_an_input(path, &args[0], &args[1])?;
     }
     let map = load_map(&args[0], map_name.as_deref())?;
-    let text = read_text(&args[1])?;
+    let (text, _) = read_program_file(&args[1])?;
     let mut machine = SimMachine::new(&map, opts.reference, opts.method);
     let outcome = send_program(&text, &map, &opts, limits, &mut machine)?;
     // a reference point outside the measured area means that every height is taken from a guess: nothing is kept (not even with --out) and the run does not pass, unless it is asked for
@@ -793,7 +805,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 never_over_an_input(&args[2], &args[0], &args[1])?;
             }
             let map = load_map(&args[0], map_name.as_deref())?;
-            let text = read_text(&args[1])?;
+            let (text, latin1) = read_program_file(&args[1])?;
             let (out, r) = correct(&text, &map, &opts)?;
             // a reference point outside the measured area means that every height is taken from a guess: nothing is written, and a dry run does not pass, unless it is asked for
             if r.reference_outside_mm > 0.0 && !allow_reference_outside {
@@ -841,7 +853,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Ok(());
             }
             // written beside and renamed, so that the output is never left half written
-            let corrected = mark_with_header(
+            let bytes = source_bytes(&text, latin1);
+            let corrected = mark_with_source(
                 &out,
                 &map,
                 &opts,
@@ -850,7 +863,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                         .file_name()
                         .and_then(|n| n.to_str())
                         .unwrap_or("program"),
-                    text.as_str(),
+                    bytes.as_slice(),
                 )),
             );
             write_atomic(std::path::Path::new(&args[2]), &corrected)?;

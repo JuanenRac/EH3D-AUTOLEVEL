@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+Tried on a computer only: none of this has been run on a machine.
+
+### Added
+
+- **Relative distances and inches, when asked:** `relative-distances = convert` (`--relative convert`) turns G91 into absolute distances and `inches = convert` (`--inches convert`) turns G20 into millimetres, written with 5 decimals at least. A converted program gives exactly the output of the same program written in absolute millimetres. Both are off by default: the program is then refused with its line, as before. A relative distance of an axis that the program has not set is refused.
+- **Arcs in the planes of X and Z and of Y and Z (G18, G19):** with `arcs = cut` they are cut into straight pieces like the arcs of G17; the offsets are K and I in G18 and J and K in G19, and an offset of another plane is refused.
+- **The window opens a `.eh3d` project** as the height map: its only map, or the one chosen from the list when it keeps several. The window never writes over a project.
+
+### Fixed
+
+- **A program with accents written in Latin-1 is read:** many CAM programs of Windows write their comments that way and were refused as "not text". The characters of a comment that are not ASCII are written as `_`; anywhere else they are refused with their line. UTF-16 and binary files stay refused.
+
 ## [0.2.4] - Stricter reading of .eh3d project files
 
 **No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.

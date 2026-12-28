@@ -5,11 +5,12 @@
 // =============================================================================
 //! The state of the window without a screen: the program and the height map that are open, the settings, the levelled program, the paths and colours to draw, the files to write and the
 //! status line. The window (`gui`) only draws this and passes on what the person does, so everything that can be decided is decided here, in code that is tested. The program is levelled
-//! with `gcode::correct` and written with `gcode::mark_with_header`, the same functions as the command line.
+//! with `gcode::correct` and written with `gcode::mark_with_source`, the same functions as the command line.
 
 use crate::apply_limits::{self, ApplyLimits, Doubtful, Refusal};
 use crate::config::DEFAULT_SPIKE_MM;
-use crate::gcode::{correct, mark_with_header, words, Options, Report, DEFAULT_MAX_OUTPUT_LINES};
+use crate::eh3dfile;
+use crate::gcode::{correct, mark_with_source, words, Options, Report, DEFAULT_MAX_OUTPUT_LINES};
 use crate::lang::{fill, Lang, Msg};
 use crate::surface::{height, spikes, Method};
 use crate::viewport::Viewport;
@@ -42,7 +43,9 @@ impl Job {
             Job::OpenProgram | Job::ExportProgram => {
                 &["nc", "ngc", "gcode", "gc", "tap", "cnc", "txt"]
             }
-            Job::OpenMap | Job::ExportMap => &["txt"],
+            // a map is opened from a file of the probe or from a project of the suite; it is only written as a file of the probe
+            Job::OpenMap => &["txt", "eh3d"],
+            Job::ExportMap => &["txt"],
         }
     }
 
@@ -228,6 +231,12 @@ fn colour_by_table(segs: &mut [Seg], map: &HeightMap, method: Method) {
 /// The text of a file when it is not larger than `limit` bytes: the command line reads with it, so that a file by mistake does not fill the memory.
 /// The limit is on what is read, not on the size the system tells: a device or a pipe tells none, and a file can grow while it is being read.
 pub fn read_limited(path: &Path, limit: u64) -> Result<String, String> {
+    String::from_utf8(read_bytes(path, limit)?)
+        .map(without_mark)
+        .map_err(|_| not_text(path))
+}
+
+fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let shown = path.display();
     let file = std::fs::File::open(path).map_err(|e| format!("{shown}: {e}"))?;
@@ -238,12 +247,37 @@ pub fn read_limited(path: &Path, limit: u64) -> Result<String, String> {
     if bytes.len() as u64 > limit {
         return Err(format!("{shown}: the file is larger than {limit} bytes"));
     }
-    let text = String::from_utf8(bytes).map_err(|_| format!("{shown}: the file is not text"))?;
-    // the mark that some editors of Windows put at the start of a UTF-8 file is not part of the first line (it would make `levelling 1` or `G21` a word nobody wrote)
-    Ok(match text.strip_prefix('\u{feff}') {
+    Ok(bytes)
+}
+
+fn not_text(path: &Path) -> String {
+    format!("{}: the file is not text", path.display())
+}
+
+/// The mark that some editors of Windows put at the start of a UTF-8 file is not part of the first line (it would make `levelling 1` or `G21` a word nobody wrote).
+fn without_mark(text: String) -> String {
+    match text.strip_prefix('\u{feff}') {
         Some(rest) => rest.to_string(),
         None => text,
-    })
+    }
+}
+
+/// The text of a G-code program: UTF-8 or, as many CAM programs of Windows write the accents of their comments, Latin-1 (every byte is then a character; a letter outside ASCII that is
+/// not in a comment is refused when the line is read, and in a comment it is written as `_`). The flag says that it was Latin-1. A file with a zero byte or a mark of UTF-16 is not text.
+pub fn read_program(path: &Path, limit: u64) -> Result<(String, bool), String> {
+    match String::from_utf8(read_bytes(path, limit)?) {
+        Ok(text) => Ok((without_mark(text), false)),
+        Err(e) => {
+            let bytes = e.into_bytes();
+            if bytes.contains(&0)
+                || bytes.starts_with(&[0xff, 0xfe])
+                || bytes.starts_with(&[0xfe, 0xff])
+            {
+                return Err(not_text(path));
+            }
+            Ok((bytes.into_iter().map(char::from).collect(), true))
+        }
+    }
 }
 
 /// The text of a file, if it is not too big.
@@ -316,6 +350,8 @@ pub struct Program {
     pub path: PathBuf,
     pub text: String,
     pub lines: usize,
+    /// The file was not UTF-8 and was read as Latin-1.
+    pub latin1: bool,
 }
 
 /// The height map that is open: read from a file, or simulated (no path).
@@ -323,6 +359,8 @@ pub struct Program {
 pub struct MapFile {
     pub path: Option<PathBuf>,
     pub map: HeightMap,
+    /// The name of the map inside the project that `path` is, when it came from one.
+    pub inside: Option<String>,
 }
 
 /// The levelled program and what it was made with.
@@ -468,6 +506,8 @@ pub struct Window {
     pub accept_doubtful: bool,
     /// The limits a levelled program must keep before it is written (the defaults of `apply`).
     pub limits: ApplyLimits,
+    /// A project that keeps several maps and waits for one to be chosen, with their names.
+    pub project_maps: Option<(PathBuf, Vec<String>)>,
 }
 
 impl Window {
@@ -492,6 +532,7 @@ impl Window {
             allow_reference_outside: false,
             accept_doubtful: false,
             limits: ApplyLimits::default(),
+            project_maps: None,
         }
     }
 
@@ -569,9 +610,10 @@ impl Window {
 
     /// The name of the map that is open.
     pub fn map_name(&self) -> Option<String> {
-        self.map.as_ref().map(|m| match &m.path {
-            Some(p) => name_of(p),
-            None => Msg::SimulatedName.tr(self.lang).to_string(),
+        self.map.as_ref().map(|m| match (&m.path, &m.inside) {
+            (Some(p), Some(inside)) => format!("{} / {inside}", name_of(p)),
+            (Some(p), None) => name_of(p),
+            (None, _) => Msg::SimulatedName.tr(self.lang).to_string(),
         })
     }
 
@@ -610,7 +652,7 @@ impl Window {
         }
     }
 
-    fn set_program(&mut self, path: &Path, text: String) {
+    fn set_program(&mut self, path: &Path, text: String, latin1: bool) {
         let (segs, cut) = toolpath(&text);
         self.original = segs;
         self.corrected.clear();
@@ -626,6 +668,7 @@ impl Window {
             path: path.to_path_buf(),
             text,
             lines,
+            latin1,
         });
     }
 
@@ -634,7 +677,9 @@ impl Window {
         self.map = Some(MapFile {
             path: path.map(Path::to_path_buf),
             map,
+            inside: None,
         });
+        self.project_maps = None;
         // the program that was levelled with another map is not valid any more
         self.done = None;
         self.corrected.clear();
@@ -644,9 +689,9 @@ impl Window {
 
     /// Opens a G-code program.
     pub fn open_program(&mut self, path: &Path) -> bool {
-        match read_text(path) {
-            Ok(text) => {
-                self.set_program(path, text);
+        match read_program(path, MAX_FILE_BYTES) {
+            Ok((text, latin1)) => {
+                self.set_program(path, text, latin1);
                 true
             }
             Err(e) => {
@@ -674,8 +719,76 @@ impl Window {
         }
     }
 
-    /// Opens a height map.
+    /// Opens a `.eh3d` project: its only height map is loaded; with several, their names are offered (see [`Window::project_choice`]).
+    fn open_project(&mut self, path: &Path) -> bool {
+        match eh3dfile::map_names(path) {
+            Ok(names) if names.len() > 1 => {
+                self.status = Status::Ready;
+                self.project_maps = Some((path.to_path_buf(), names));
+                true
+            }
+            Ok(names) => match names.first() {
+                Some(name) => self.load_project_map(path, name),
+                None => {
+                    self.status =
+                        Status::Failed(fill(Msg::ProjectNoMaps.tr(self.lang), &[&name_of(path)]));
+                    false
+                }
+            },
+            Err(e) => {
+                self.status = Status::Failed(e.text(self.lang));
+                false
+            }
+        }
+    }
+
+    fn load_project_map(&mut self, project: &Path, name: &str) -> bool {
+        match eh3dfile::map_of(project, Some(name)) {
+            Ok((inside, map)) => {
+                let status = Status::MapOpened {
+                    name: format!("{} / {inside}", name_of(project)),
+                    measured: map.measured(),
+                    total: map.grid.len(),
+                };
+                self.set_map(Some(project), map, status);
+                if let Some(file) = &mut self.map {
+                    file.inside = Some(inside);
+                }
+                true
+            }
+            Err(e) => {
+                self.status = Status::Failed(e.text(self.lang));
+                false
+            }
+        }
+    }
+
+    /// The sentence and the names to choose from, when a project with several maps waits for one.
+    pub fn project_choice(&self) -> Option<(String, Vec<String>)> {
+        self.project_maps.as_ref().map(|(path, names)| {
+            (
+                fill(Msg::ProjectPickMap.tr(self.lang), &[&name_of(path)]),
+                names.clone(),
+            )
+        })
+    }
+
+    /// Loads the map chosen from the project that waits.
+    pub fn open_project_map(&mut self, name: &str) -> bool {
+        match &self.project_maps {
+            Some((path, _)) => {
+                let path = path.clone();
+                self.load_project_map(&path, name)
+            }
+            None => false,
+        }
+    }
+
+    /// Opens a height map, of a file of the probe or of a project.
     pub fn open_map(&mut self, path: &Path) -> bool {
+        if is_project(path) {
+            return self.open_project(path);
+        }
         match read_text(path) {
             Ok(text) => self.load_map(path, &text),
             Err(e) => {
@@ -687,10 +800,13 @@ impl Window {
 
     /// Opens a file dropped on the window: a map when it starts as one, a program otherwise.
     pub fn open_dropped(&mut self, path: &Path) -> bool {
-        match read_text(path) {
-            Ok(text) if looks_like_map(&text) => self.load_map(path, &text),
-            Ok(text) => {
-                self.set_program(path, text);
+        if is_project(path) {
+            return self.open_project(path);
+        }
+        match read_program(path, MAX_FILE_BYTES) {
+            Ok((text, _)) if looks_like_map(&text) => self.open_map(path),
+            Ok((text, latin1)) => {
+                self.set_program(path, text, latin1);
                 true
             }
             Err(e) => {
@@ -811,15 +927,21 @@ impl Window {
             self.status = Status::Refused(refusal);
             return false;
         }
+        // a project is never written over, whatever it holds
+        if is_project(path) {
+            self.status =
+                Status::Failed(fill(Msg::OutputIsProject.tr(self.lang), &[&name_of(path)]));
+            return false;
+        }
         let source = self
             .program
             .as_ref()
-            .map(|p| (name_of(&p.path), p.text.as_str()));
-        let text = mark_with_header(
+            .map(|p| (name_of(&p.path), source_bytes(&p.text, p.latin1)));
+        let text = mark_with_source(
             &done.text,
             &file.map,
             &done.options,
-            source.as_ref().map(|(n, t)| (n.as_str(), *t)),
+            source.as_ref().map(|(n, b)| (n.as_str(), b.as_slice())),
         );
         let (lines, first) = (done.report.realtime_lines, done.report.realtime_first_line);
         match write_atomic(path, &text) {
@@ -850,6 +972,11 @@ impl Window {
             .is_some_and(|p| same_file(&p.path, path))
         {
             self.status = Status::SameFile(path.display().to_string());
+            return false;
+        }
+        if is_project(path) {
+            self.status =
+                Status::Failed(fill(Msg::OutputIsProject.tr(self.lang), &[&name_of(path)]));
             return false;
         }
         match write_atomic(path, &file.map.to_text()) {
@@ -947,6 +1074,21 @@ impl Window {
         }
         lines
     }
+}
+
+/// The bytes of the file a text was read from, for the hash of the mark: a Latin-1 file is one byte for each character.
+pub fn source_bytes(text: &str, latin1: bool) -> Vec<u8> {
+    if latin1 {
+        text.chars().map(|c| c as u8).collect()
+    } else {
+        text.as_bytes().to_vec()
+    }
+}
+
+/// Whether a path names a project of the suite, by its extension.
+pub fn is_project(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("eh3d"))
 }
 
 fn name_of(path: &Path) -> String {

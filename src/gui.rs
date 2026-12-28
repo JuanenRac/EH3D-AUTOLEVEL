@@ -212,6 +212,14 @@ impl App {
                 self.file_row(ui, Job::OpenProgram, Msg::OpenProgram);
                 ui.add_space(4.0);
                 self.file_row(ui, Job::OpenMap, Msg::OpenMap);
+                if let Some((asked, names)) = self.win.project_choice() {
+                    ui.label(asked);
+                    for name in names {
+                        if ui.button(&name).clicked() {
+                            self.win.open_project_map(&name);
+                        }
+                    }
+                }
             });
     }
 
