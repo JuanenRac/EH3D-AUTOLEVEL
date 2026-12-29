@@ -91,10 +91,11 @@ impl App {
         });
     }
 
-    fn top_bar(&mut self, ui: &mut egui::Ui) {
+    /// The bar of the buttons, on as many rows as the window needs. Returns the right edge of what it drew.
+    fn top_bar(&mut self, ui: &mut egui::Ui) -> f32 {
         let lang = self.win.lang;
-        egui::Panel::top("top").show(ui, |ui| {
-            ui.horizontal(|ui| {
+        let bar = egui::Panel::top("top").show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
                     egui::RichText::new("EH3D-AUTOLEVEL")
                         .strong()
@@ -141,18 +142,18 @@ impl App {
                 {
                     self.fit_pending = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    egui::ComboBox::from_id_salt("language")
-                        .selected_text(self.win.lang.name())
-                        .show_ui(ui, |ui| {
-                            for l in Lang::ALL {
-                                ui.selectable_value(&mut self.win.lang, l, l.name());
-                            }
-                        });
-                    ui.label(egui::RichText::new(Msg::Language.tr(lang)).color(DIM));
-                });
-            });
+                ui.separator();
+                ui.label(egui::RichText::new(Msg::Language.tr(lang)).color(DIM));
+                egui::ComboBox::from_id_salt("language")
+                    .selected_text(self.win.lang.name())
+                    .show_ui(ui, |ui| {
+                        for l in Lang::ALL {
+                            ui.selectable_value(&mut self.win.lang, l, l.name());
+                        }
+                    });
+            })
         });
+        bar.inner.response.rect.right()
     }
 
     fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -863,5 +864,28 @@ pub fn run_shot(files: Vec<PathBuf>, lang: Lang, request: ShotRequest) -> Result
     match taken {
         Some(result) => result,
         None => Err("the window closed before the picture was taken".to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_top_bar_fits_the_default_window_in_every_language() {
+        for lang in Lang::ALL {
+            let ctx = egui::Context::default();
+            let mut app = App::new(lang, Vec::new());
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1180.0, 760.0))),
+                ..Default::default()
+            };
+            let mut right = 0.0_f32;
+            // the sizes of a wrapped row settle on the second frame
+            for _ in 0..2 {
+                let _ = ctx.run_ui(input.clone(), |ui| right = app.top_bar(ui));
+            }
+            assert!(right <= 1180.0, "{}: {right}", lang.name());
+        }
     }
 }
