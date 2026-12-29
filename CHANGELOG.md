@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Window:** the bar of buttons goes to a second row when it does not fit; the options to write anyway no longer push the choice of language out of the window.
+
+### Changed
+
+- **Pictures of the README:** the window is taken again, wide enough to show the whole bar of buttons.
+
 ## [0.2.5] - AutoLevel: new shared base and fixes
 
 ### Changed
