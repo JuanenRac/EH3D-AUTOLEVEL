@@ -478,7 +478,7 @@ fn a_change_of_work_origin_after_a_move_is_refused_with_its_line() {
     }
     // a given start position is in the coordinates of one origin: two origins cannot both be it
     let started = Options {
-        start: Some((5.0, 5.0, 1.0)),
+        start: Some([5.0, 5.0, 1.0]),
         ..Options::default()
     };
     let why = correct("G54\nG55\nG1 X20 F100\n", &map, &started).unwrap_err();
