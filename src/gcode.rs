@@ -705,6 +705,9 @@ pub struct Leveller<'a> {
     was_inches: bool,
     /// Whether the centre of an arc is given as a place (G90.1) and not as an offset (G91.1, the default).
     arc_absolute: bool,
+    /// The work origin the program has named (54 to 59), and whether anything has moved yet: the height map holds for one origin only.
+    origin: Option<u32>,
+    moved: bool,
     report: Report,
     /// The points that lie outside the measured area: how many, the largest distance and the distance of the reference point.
     outside: (usize, f64, f64),
@@ -771,6 +774,8 @@ impl<'a> Leveller<'a> {
             inches: false,
             was_inches: false,
             arc_absolute: false,
+            origin: None,
+            moved: false,
             report: Report {
                 shift_min: f64::INFINITY,
                 shift_max: f64::NEG_INFINITY,
@@ -915,6 +920,9 @@ impl<'a> Leveller<'a> {
                     if v == 17.0 {
                         self.plane = 17;
                     }
+                    if (54.0..=59.0).contains(&v) {
+                        self.take_origin(n, v as u32)?;
+                    }
                     kept.push(format!("G{}", fmt(v)));
                 }
                 // the other two planes matter only to arcs, so they are taken only when arcs are cut
@@ -1005,6 +1013,7 @@ impl<'a> Leveller<'a> {
                     if let Some((_, v)) = w.iter().rev().find(|(l, _)| *l == c) {
                         self.rot[k] = *v;
                         self.known_rot[k] = true;
+                        self.moved = true;
                     }
                 }
             }
@@ -1256,6 +1265,7 @@ impl<'a> Leveller<'a> {
                 self.report.arcs_cut += 1;
             }
         }
+        self.moved = true;
         self.pos = target;
         self.mode = mode;
         for &(c, _, to) in &rotary {
@@ -1264,6 +1274,20 @@ impl<'a> Leveller<'a> {
                 self.known_rot[k] = true;
             }
         }
+        Ok(())
+    }
+
+    /// Takes the work origin a line names. The same one again is fine, and so is another one while nothing has moved. After a move, or when a start position was given (it is in the
+    /// coordinates of one origin), a different one is refused: the heights of the map and the places the program left stand on the other origin.
+    fn take_origin(&mut self, n: usize, code: u32) -> Result<(), String> {
+        let same = self.origin == Some(code);
+        let two_named = self.origin.is_some() && self.opts.start.is_some();
+        if !same && (self.moved || two_named) {
+            return Err(format!(
+                "line {n}: G{code} changes the work origin and the height map holds for one origin only: name one origin (G54 to G59) before the first move, and level each origin as a program of its own with its own map"
+            ));
+        }
+        self.origin = Some(code);
         Ok(())
     }
 

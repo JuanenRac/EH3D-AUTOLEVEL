@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A change of work origin is refused:** a program that names another origin (G54 to G59) after a move was levelled with the heights of the first one, and the rewritten moves could carry an X or a Y of the old origin into the new one. It is now refused with its line, also when no origin had been named before the first move. The same origin again, and a change before anything moves, are accepted; with a start position, two different origins are refused.
 - **Window:** the bar of buttons goes to a second row when it does not fit; the options to write anyway no longer push the choice of language out of the window.
 
 ### Changed

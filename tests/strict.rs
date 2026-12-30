@@ -450,3 +450,37 @@ fn a_control_character_never_passes() {
 fn a_work_offset_that_is_not_a_whole_one_is_refused() {
     refused("G54.5 G0 X5");
 }
+
+#[test]
+fn a_change_of_work_origin_after_a_move_is_refused_with_its_line() {
+    let map = tilted();
+    let opts = Options::default();
+    // the height map holds for one origin: after a move, X, Y and Z of another origin are other places
+    for (program, line, code) in [
+        ("G54\nG0 X10 Y40 Z1\nG55\nG1 X20 F100\n", 3, "G55"),
+        ("G54\nG0 X10 Y40 Z1\nG59 G1 X20 F100\n", 3, "G59"),
+        // no origin named before the first move: the one in force is not known
+        ("G0 X10 Y40 Z1\nG55\nG1 X20 F100\n", 2, "G55"),
+        ("G54\nG0 A10\nG55\n", 3, "G55"),
+    ] {
+        let why = correct(program, &map, &opts).expect_err(program);
+        assert!(
+            why.starts_with(&format!("line {line}:")) && why.contains(code),
+            "{program:?}: {why}"
+        );
+    }
+    // the same origin again, and a change before anything has moved, are fine
+    for program in [
+        "G55\nG0 X10 Y40 Z1\nG55\nG1 X20 F100\nG55 G0 Z5\n",
+        "G54\nG55\nG0 X10 Y40 Z1\nG1 X20 F100\n",
+    ] {
+        assert!(correct(program, &map, &opts).is_ok(), "{program:?}");
+    }
+    // a given start position is in the coordinates of one origin: two origins cannot both be it
+    let started = Options {
+        start: Some([5.0, 5.0, 1.0]),
+        ..Options::default()
+    };
+    let why = correct("G54\nG55\nG1 X20 F100\n", &map, &started).unwrap_err();
+    assert!(why.starts_with("line 2:"), "{why}");
+}
