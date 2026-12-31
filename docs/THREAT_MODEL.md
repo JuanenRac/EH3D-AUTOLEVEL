@@ -30,7 +30,7 @@ This note says what the program protects, who or what it does not trust, where a
 
 ## Controls that stand
 
-* Fail closed: what cannot be levelled without guessing is a refusal with its line, and no setting makes the program write something it would otherwise refuse; the limits can only be tightened or, for the doubtful readings, accepted by the person who sets them.
+* Fail closed: what cannot be levelled without guessing is a refusal with its line, and only the person who sets them changes what is refused: the limits of `apply` and of `stream`, `--accept-doubtful` for a doubtful reading and `--allow-reference-outside` for a reference point outside the map.
 * The limits of `apply` and of the streaming emitter are settings with conservative defaults, also on the command line (`--max-shift`, `--min-z`, `--accept-doubtful`).
 * Damaged files with a fixed seed are read without a panic (`tests/fuzz.rs`); the size limit is tested (`tests/read_limit.rs`), the limits of `apply` in `tests/apply_limits.rs`, the stop of the stream in `tests/streaming.rs` and `tests/stream_reference.rs`, the edge cases of the reader in `tests/edge_cases.rs`; a collection of private sample files can be run against the readers without printing their names or content (`tests/private_corpus.rs`).
 

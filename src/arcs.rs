@@ -15,6 +15,8 @@ use std::f64::consts::PI;
 /// The smallest and the largest distance an arc may stray from its pieces, in mm.
 pub const MIN_ARC_TOLERANCE_MM: f64 = 0.001;
 pub const MAX_ARC_TOLERANCE_MM: f64 = 1.0;
+/// The most the end of an arc may lie off the circle of its start, in mm, however large the radius is.
+pub const MAX_END_ERROR_MM: f64 = 0.05;
 /// The default of the tolerance, in mm.
 pub const DEFAULT_ARC_TOLERANCE_MM: f64 = 0.01;
 
@@ -97,7 +99,8 @@ impl Arc {
         if !(r0.is_finite() && r1.is_finite()) || r0 < 1.0e-6 {
             return Err("the radius of the arc is 0 or is not a number".into());
         }
-        if (r1 - r0).abs() > 0.005 * r0 + 0.005 {
+        // in proportion to the radius, and never more than a fixed distance: a large arc with a wrong end would be cut out of shape
+        if (r1 - r0).abs() > (0.005 * r0 + 0.005).min(MAX_END_ERROR_MM) {
             return Err(format!(
                 "the end of the arc is not on the circle that starts at its start (radius {r0:.4} mm at the start, {r1:.4} mm at the end)"
             ));

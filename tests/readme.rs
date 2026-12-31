@@ -116,3 +116,28 @@ fn the_help_runs() {
     let (ok, out, _) = run(&["help".to_string()], "help");
     assert!(ok && out.contains("eh3d-"), "{out}");
 }
+
+#[test]
+fn every_language_gives_the_exit_code_of_an_inconclusive_stream_as_the_program_does() {
+    // an inconclusive run ends with 1: no document of the stream may say 2
+    for name in [
+        "README.md",
+        "README_spa.md",
+        "README_deu.md",
+        "README_fra.md",
+        "README_ita.md",
+        "README_por.md",
+    ] {
+        let text = read(name);
+        for wrong in [
+            "is inconclusive, with 2.",
+            "no es concluyente, con 2.",
+            "nicht schlüssig, mit 2.",
+            "reste non concluante, avec 2.",
+            "è non conclusiva, con 2.",
+            "é inconclusiva, com 2.",
+        ] {
+            assert!(!text.contains(wrong), "{name}: {wrong}");
+        }
+    }
+}

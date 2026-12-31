@@ -448,8 +448,13 @@ fn the_settings_hold_the_limits_and_the_command_stops_with_the_code_1() {
         out.contains("lines sent") && out.contains("deepest cut"),
         "{out}"
     );
+    // the header and the mark are comment lines in front of what was sent
     assert_eq!(
-        std::fs::read_to_string(&sent).unwrap().lines().count(),
+        std::fs::read_to_string(&sent)
+            .unwrap()
+            .lines()
+            .filter(|l| !l.starts_with(';') && !l.starts_with('('))
+            .count(),
         out.split_whitespace()
             .next()
             .unwrap()

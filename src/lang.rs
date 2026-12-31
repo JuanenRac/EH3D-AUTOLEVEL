@@ -144,10 +144,13 @@ pub enum Msg {
     ReportSession,
     ReportPassed,
     ReportFailed,
+    ReportUnjudged,
+    OutsideWritten,
+    FileExists,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 104] = [
+    pub const ALL: [Msg; 107] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -252,6 +255,9 @@ impl Msg {
         Msg::ReportSession,
         Msg::ReportPassed,
         Msg::ReportFailed,
+        Msg::ReportUnjudged,
+        Msg::OutsideWritten,
+        Msg::FileExists,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1296,6 +1302,36 @@ impl Msg {
                 "結果: マップは不合格です",
                 "结果：地图未通过检查",
                 "Resultado: o mapa não é válido",
+            ],
+            Msg::ReportUnjudged => [
+                "Warning: {0} points have no neighbours to compare with, so a wrong reading there would not be seen",
+                "Aviso: {0} puntos no tienen vecinos con los que compararse, así que una lectura mala en ellos no se vería",
+                "Warnung: {0} Punkte haben keine Nachbarn zum Vergleich, ein falscher Messwert dort fiele nicht auf",
+                "Attention : {0} points n'ont pas de voisins à comparer, une mesure fausse n'y serait donc pas vue",
+                "Attenzione: {0} punti non hanno vicini con cui confrontarsi, quindi una lettura errata non si vedrebbe",
+                "警告: {0} 点は比較できる隣の点がないため、誤った測定値があっても分かりません",
+                "警告：{0} 个点没有可比较的相邻点，这些点上的错误读数不会被发现",
+                "Aviso: {0} pontos não têm vizinhos para comparar, por isso uma leitura errada neles não se veria",
+            ],
+            Msg::OutsideWritten => [
+                "{0} points lie outside the measured area, up to {1} mm from it, and use the height of its nearest edge",
+                "{0} puntos quedan fuera del área medida, hasta a {1} mm, y usan la altura de su borde más cercano",
+                "{0} Punkte liegen bis zu {1} mm außerhalb der vermessenen Fläche und nutzen die Höhe des nächsten Randes",
+                "{0} points sont hors de la zone mesurée, jusqu'à {1} mm, et prennent la hauteur du bord le plus proche",
+                "{0} punti sono fuori dall'area misurata, fino a {1} mm, e usano l'altezza del bordo più vicino",
+                "{0} 点が測定範囲の外（最大 {1} mm）にあり、最も近い端の高さを使っています",
+                "{0} 个点位于测量区域之外（最远 {1} mm），使用最近边缘的高度",
+                "{0} pontos ficam fora da área medida, até {1} mm, e usam a altura da margem mais próxima",
+            ],
+            Msg::FileExists => [
+                "{0} already exists: export again to the same name to replace it",
+                "{0} ya existe: exporta otra vez con el mismo nombre para sustituirlo",
+                "{0} existiert bereits: erneut unter demselben Namen exportieren, um sie zu ersetzen",
+                "{0} existe déjà : exportez de nouveau sous le même nom pour le remplacer",
+                "{0} esiste già: esporta di nuovo con lo stesso nome per sostituirlo",
+                "{0} は既に存在します。置き換えるには同じ名前でもう一度書き出してください",
+                "{0} 已存在：如需替换，请用同一名称再次导出",
+                "{0} já existe: exporte outra vez com o mesmo nome para o substituir",
             ],
         }
     }

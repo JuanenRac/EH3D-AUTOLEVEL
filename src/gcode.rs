@@ -592,6 +592,9 @@ pub fn levelled_line(text: &str) -> Option<usize> {
         .map(|i| i + 1)
 }
 
+/// How far below the surface a rapid move may seem to pass by rounding alone, in mm.
+const RAPID_SLACK_MM: f64 = 1.0e-6;
+
 /// The start of the comment that EH3D-ISOCAM writes on a program whose Z already follows a height map.
 pub const ISOCAM_MARK: &str = "(Z follows the height map";
 
@@ -713,6 +716,8 @@ pub struct Leveller<'a> {
     outside: (usize, f64, f64),
     /// The correction of Z of the last piece written.
     last_shift: f64,
+    /// The last Z written and the lift of the rotary axes it carries: where the tool stands, correction included.
+    standing: Option<(f64, f64)>,
 }
 
 impl<'a> Leveller<'a> {
@@ -785,6 +790,7 @@ impl<'a> Leveller<'a> {
             },
             outside: (0, 0.0, 0.0),
             last_shift: 0.0,
+            standing: None,
         };
         me.zero = me.at(opts.reference.0, opts.reference.1, 0)?;
         if let Some(start) = opts.start {
@@ -808,8 +814,55 @@ impl<'a> Leveller<'a> {
                 - me.zero;
             me.pos = (start[0], start[1], start[2] - shift);
             me.known = [true; 3];
+            me.standing = Some((start[2], 0.0));
         }
         Ok(me)
+    }
+
+    /// Whether the program (or the start position) has said where X and Y are.
+    pub fn knows_place(&self) -> bool {
+        self.known[0] && self.known[1]
+    }
+
+    /// How much the highest point of the map stands above the reference point, in mm (0 when it does not).
+    pub fn highest_lift(&self) -> f64 {
+        self.map
+            .spread()
+            .map_or(0.0, |(_, high, _)| (high - self.zero).max(0.0))
+    }
+
+    /// A rapid move (G0) goes straight while the table does not: where the program keeps the tool above the surface, the written path has to stay above it too.
+    /// `z` and `out` are the Z at the two ends, of the program and as written; `lift` is what the rotary axes add to the written one.
+    fn rapid_clear(
+        &self,
+        n: usize,
+        to: (f64, f64),
+        z: (f64, f64),
+        out: (f64, f64),
+        lift: (f64, f64),
+    ) -> Result<(), String> {
+        let from = (self.pos.0, self.pos.1);
+        let length = (to.0 - from.0).hypot(to.1 - from.1);
+        let pieces = ((length / self.opts.max_segment_mm).ceil().max(1.0) as usize).min(MAX_PIECES);
+        for k in 0..=pieces {
+            let t = k as f64 / pieces as f64;
+            if z.0 + (z.1 - z.0) * t <= 0.0 {
+                continue;
+            }
+            let (x, y) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            let Some(h) = height(self.map, x, y, self.opts.method) else {
+                continue;
+            };
+            let clearance =
+                out.0 + (out.1 - out.0) * t - (lift.0 + (lift.1 - lift.0) * t) - (h - self.zero);
+            if clearance < -RAPID_SLACK_MM {
+                return Err(format!(
+                    "line {n}: the rapid move (G0) would cross the table: at ({x:.3}, {y:.3}) it passes {:.3} mm below the surface; raise the tool before it",
+                    -clearance
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// The height of the map at `(x, y)`; the points outside the measured area are counted (line 0 is the reference point).
@@ -897,6 +950,19 @@ impl<'a> Leveller<'a> {
         let mut cancels = false;
         for &(letter, value) in &w {
             match (letter, value) {
+                // what a subprogram does is not seen here: its moves are not levelled and the place of the tool is lost
+                ('M', v) if v == 97.0 || v == 98.0 => {
+                    return Err(format!(
+                        "line {n}: subprogram calls (M{}) are not supported: the moves of a subprogram cannot be levelled",
+                        fmt(v)
+                    ))
+                }
+                ('O', v) => {
+                    return Err(format!(
+                        "line {n}: subprograms (O{}) are not supported: the moves of a subprogram cannot be levelled",
+                        fmt(v)
+                    ))
+                }
                 ('G', v)
                     if v == 90.0
                         || v == 21.0
@@ -1008,6 +1074,22 @@ impl<'a> Leveller<'a> {
         }
         if !moves_here {
             // a line with only rotary words (`G1 A30`) moves the rotary axes: the next cut starts where they stand
+            let lifts = |rot: [f64; 3]| {
+                (
+                    if tilt {
+                        a_axis_shift(opts.a_radius_mm, rot[0])
+                    } else {
+                        0.0
+                    },
+                    if tilt_b {
+                        a_axis_shift(opts.b_radius_mm, rot[1])
+                    } else {
+                        0.0
+                    },
+                )
+            };
+            let before = lifts(self.rot);
+            let moved_before = self.moved;
             if !dwell {
                 for (k, &c) in ROTARY.iter().enumerate() {
                     if let Some((_, v)) = w.iter().rev().find(|(l, _)| *l == c) {
@@ -1018,6 +1100,38 @@ impl<'a> Leveller<'a> {
                 }
             }
             self.mode = mode;
+            let after = lifts(self.rot);
+            // with the compensation on, a turn changes the height of the cut: after a move, the Z of the new angle goes with it
+            if moved_before && after != before {
+                match mode {
+                    Some(m @ (0 | 1)) => {
+                        let pos = self.pos;
+                        let shift =
+                            self.at(pos.0, pos.1, n)? - self.zero + after.0 + after.1;
+                        let z_out = within_limit(n, 'Z', pos.2 + shift)?;
+                        self.track(shift, after.0, after.1);
+                        self.standing = Some((z_out, after.0 + after.1));
+                        let mut line = kept.clone();
+                        line.push(format!("G{m}"));
+                        line.extend(
+                            w.iter()
+                                .filter(|(l, _)| !matches!(l, 'G' | 'X' | 'Y' | 'Z'))
+                                .map(|&(l, v)| format!("{l}{}", fmt(v))),
+                        );
+                        line.push(format!("Z{}", coord(z_out, d)));
+                        self.note_realtime(n, raw);
+                        out.push_str(&line.join(" "));
+                        out.push('\n');
+                        return Ok(());
+                    }
+                    Some(_) => {
+                        return Err(format!(
+                            "line {n}: a turn of the axis A or B on a line of its own, during an arc mode, cannot be compensated: write G1 before it"
+                        ))
+                    }
+                    None => {}
+                }
+            }
             self.note_realtime(n, raw);
             out.push_str(&clean_comments(raw));
             out.push('\n');
@@ -1152,14 +1266,34 @@ impl<'a> Leveller<'a> {
             for (l, v) in w.iter().filter(|(l, _)| matches!(l, 'X' | 'Y')) {
                 line.push(format!("{l}{}", coord(*v, d)));
             }
+            let from = self.standing.filter(|_| self.known[2]);
             if has_z {
                 let a_shift = a_shift_of(a_from.map_or(rot[0], |(_, to)| to));
                 let b_shift = b_shift_of(b_from.map_or(rot[1], |(_, to)| to));
                 let shift = self.at(target.0, target.1, n)? - self.zero + a_shift + b_shift;
                 let z_out = within_limit(n, 'Z', target.2 + shift)?;
+                if let Some((z_from, lift)) = from {
+                    self.rapid_clear(
+                        n,
+                        (target.0, target.1),
+                        (pos.2, target.2),
+                        (z_from, z_out),
+                        (lift, a_shift + b_shift),
+                    )?;
+                }
                 self.track(shift, a_shift, b_shift);
+                self.standing = Some((z_out, a_shift + b_shift));
                 line.push(format!("Z{}", coord(z_out, d)));
                 self.report.moves += 1;
+            } else if let Some((z_from, lift)) = from {
+                // without a Z the tool keeps the height of the last one written
+                self.rapid_clear(
+                    n,
+                    (target.0, target.1),
+                    (pos.2, pos.2),
+                    (z_from, z_from),
+                    (lift, lift),
+                )?;
             }
             line.extend(others);
             line.extend(m_first);
@@ -1229,6 +1363,7 @@ impl<'a> Leveller<'a> {
                 let shift = self.at(x, y, n)? - self.zero + a_shift + b_shift;
                 let z_out = within_limit(n, 'Z', z + shift)?;
                 self.track(shift, a_shift, b_shift);
+                self.standing = Some((z_out, a_shift + b_shift));
                 let mut line = format!("G1 X{} Y{} Z{}", coord(x, d), coord(y, d), coord(z_out, d));
                 if pieces > 1 {
                     for &(c, from, to) in &rotary {

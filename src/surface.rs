@@ -122,6 +122,17 @@ fn expected_from_neighbours(map: &HeightMap, col: usize, row: usize) -> Option<f
     (!sums.is_empty()).then(|| sums.iter().sum::<f64>() / sums.len() as f64)
 }
 
+/// The numbers (from 1) of the measured points that no neighbour can say anything about: on a small map the check of doubtful readings has nothing to compare them with.
+pub fn unjudged(map: &HeightMap) -> Vec<usize> {
+    let cols = map.grid.cols;
+    (0..map.grid.len())
+        .filter(|&i| {
+            map.get(i).is_some() && expected_from_neighbours(map, i % cols, i / cols).is_none()
+        })
+        .map(|i| i + 1)
+        .collect()
+}
+
 /// The points that read more than `limit_mm` above or below what their neighbours give, in the order of the grid. A limit of 0 (or one that is not a number) finds none: it
 /// is the way to switch the check off. A corner is judged by the points in line beside it (see [`expected_from_neighbours`]). The neighbours of a bad reading are off from
 /// what their own neighbours give too, so only the point that is furthest off of the ones its expected height comes from is listed; when two points next to each other are off by the same amount
