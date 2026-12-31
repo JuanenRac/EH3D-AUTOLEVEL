@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Before updating:** `apply` refuses a program that goes more than 1 mm outside the measured area, and a first cut without a known X and Y is refused unless the setting says otherwise.
+- **Outside the measured area:** up to `apply-outside-mm` (1 mm by default, 0 to 100; `--max-outside`) `apply` and the window warn and write; farther than that nothing is written. A lift before X and Y are known is no longer counted as outside. The window keeps the default. Tried on a computer only.
+- **A cut before X and Y are known** (G1, G2, G3) is refused by default (`unknown-axis = refuse`; `assume-zero` gives the old behaviour). Rapid moves are not refused, and with `refuse` they no longer are when an axis is missing.
+
 ### Fixed
 
 - **Rapid moves over the table:** a `G0` that would cross the table where the program keeps the tool above it is refused with its line.

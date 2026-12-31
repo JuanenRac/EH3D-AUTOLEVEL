@@ -48,13 +48,14 @@ impl AAxisCompensation {
     }
 }
 
-/// What to do with a move that leaves out an axis the program has not set yet.
+/// What to do with a cut before the program has said where X and Y are. The library starts from `AssumeZero`; the program (command line, settings file and window)
+/// starts from `Refuse` (see [`crate::config::Settings`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum UnknownAxis {
     /// The program is taken to start at 0 on every axis (the way it always was).
     #[default]
     AssumeZero,
-    /// The program is refused with the number of the line: nothing says where the axis stands.
+    /// A cut (G1, G2, G3) that leaves out an X or a Y not set yet is refused with the number of the line: nothing says where the tool stands.
     Refuse,
 }
 
@@ -116,7 +117,7 @@ pub struct Options {
     pub b_compensation: AAxisCompensation,
     /// The distance from the axis B to the cut, in mm, for [`AAxisCompensation::Tilt`] (not 0 then; from -1000 to 1000).
     pub b_radius_mm: f64,
-    /// What a move does that leaves out X, Y or Z before the program has set it (`assume-zero` by default).
+    /// What a cut does that leaves out an X or a Y the program has not set yet (`assume-zero` here, `refuse` in the settings of the program).
     pub unknown_axis: UnknownAxis,
     /// What an arc does: refused (by default) or cut in straight pieces.
     pub arcs: ArcMode,
@@ -1146,15 +1147,6 @@ impl<'a> Leveller<'a> {
                 .map(|(_, v)| *v)
                 .unwrap_or(default)
         };
-        if opts.unknown_axis == UnknownAxis::Refuse {
-            for (k, c) in ['X', 'Y', 'Z'].into_iter().enumerate() {
-                if !self.known[k] && !w.iter().any(|(l, _)| *l == c) {
-                    return Err(format!(
-                        "line {n}: the move leaves out {c} and the program has not set it yet, so its place is not known (unknown-axis = refuse)"
-                    ));
-                }
-            }
-        }
         let target = (get('X', pos.0), get('Y', pos.1), get('Z', pos.2));
         for v in [target.0, target.1, target.2] {
             if v.abs() > MAX_COORDINATE {
@@ -1191,6 +1183,16 @@ impl<'a> Leveller<'a> {
         } else {
             None
         };
+        // a cut is written with X and Y in every piece: one that nothing has set would send the tool to 0 while it cuts
+        if m != 0 && opts.unknown_axis == UnknownAxis::Refuse {
+            for (k, c) in ['X', 'Y'].into_iter().enumerate() {
+                if !self.known[k] && !w.iter().any(|(l, _)| *l == c) {
+                    return Err(format!(
+                        "line {n}: the cut leaves out {c} and the program has not set it yet, so its place is not known (unknown-axis = refuse)"
+                    ));
+                }
+            }
+        }
         // the line is accepted from here on: what it sets is remembered
         for (k, c) in ['X', 'Y', 'Z'].into_iter().enumerate() {
             if w.iter().any(|(l, _)| *l == c) {
@@ -1270,7 +1272,12 @@ impl<'a> Leveller<'a> {
             if has_z {
                 let a_shift = a_shift_of(a_from.map_or(rot[0], |(_, to)| to));
                 let b_shift = b_shift_of(b_from.map_or(rot[1], |(_, to)| to));
+                let (placed, counted) = (self.knows_place(), self.outside);
                 let shift = self.at(target.0, target.1, n)? - self.zero + a_shift + b_shift;
+                // a lift before X and Y are known is at no place of the job: it is not counted as outside the measured area
+                if !placed {
+                    self.outside = counted;
+                }
                 let z_out = within_limit(n, 'Z', target.2 + shift)?;
                 if let Some((z_from, lift)) = from {
                     self.rapid_clear(

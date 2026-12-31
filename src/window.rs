@@ -403,7 +403,7 @@ pub enum Status {
     SameFile(String),
     /// The reference point lies this many mm outside the measured area: every height would be a guess, and nothing is written unless the box allows it.
     ReferenceOutside(f64),
-    /// The levelled program breaks one of the limits of `apply` (a doubtful reading, a correction too large, a Z too deep): nothing is written.
+    /// The levelled program breaks one of the limits of `apply` (a doubtful reading, a program too far outside the map, a correction too large, a Z too deep): nothing is written.
     Refused(Refusal),
     Failed(String),
 }
@@ -648,6 +648,7 @@ impl Window {
             reference: (self.number(Key::RefX)?, self.number(Key::RefY)?),
             method: self.method,
             max_output_lines: self.whole(Key::MaxLines, 1.0, 100_000_000.0)?,
+            unknown_axis: crate::config::Settings::default().unknown_axis,
             ..Options::default()
         })
     }

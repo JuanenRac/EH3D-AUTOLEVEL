@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-autolevel`），有 375 个在电脑上运行的测试：用工作台高度图修正 G 代码程序的 Z 值，并把移动切成沿表面的小段。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序和高度图，把工作台显示为彩色网格并在其上叠加校平后的路径，还能导出，窗口只在本 README 的图片中看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-autolevel`），有 380 个在电脑上运行的测试：用工作台高度图修正 G 代码程序的 Z 值，并把移动切成沿表面的小段。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序和高度图，把工作台显示为彩色网格并在其上叠加校平后的路径，还能导出，窗口只在本 README 的图片中看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.5` |
 | 成熟度 | 可用 |
-| 测试 | 375 |
+| 测试 | 380 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 用工作台高度图修正 G 代码程序的 Z 值，并把移动切成沿表面的小段；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-autolevel` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 375 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对含探测节点故障的探测会话的固定种子模拟，含注入故障与恢复。 |
+| 测试 | 🟡 | 380 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对含探测节点故障的探测会话的固定种子模拟，含注入故障与恢复。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序和高度图、模拟工作台、以彩色网格查看工作台和校平后的路径、缩放和平移、设置校平参数、导出；其逻辑已测试，界面只在本 README 的图片中看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -101,7 +101,7 @@ EH3D-AUTOLEVEL 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **不是移动的行原样通过：** `$` 命令、`#` 赋值以及消息 `M117` 和 `M118` 原样写出，带行号的校验和不算一个字，被切分的移动的主轴和冷却字（`M3` 至 `M9`）跟随第一段，结束字（`M0`、`M1`、`M2`、`M30`）跟随最后一段，`--max-lines`（默认 5000000）拒绝输出行数更多的程序。点动（`$J=`）、回零（`$H`）以及查询命令（`$`、`$$`、`$#`、`$G`、`$I`、`$N`）以外的所有 `$` 命令都会连同行号被拒绝，行中间带回车符的行也一样；`apply` 和 `stream --out` 的输出绝不会是正在读取的程序或高度图。原样输出的行如果注释中含有 GRBL 会立即执行的 `!`、`~`、`?`，`stream` 会停止；`apply` 和窗口仍写出程序，并给出第一处此类行的警告（`realtime-character`）。注释中允许使用带重音的字母和其他非 ASCII 字符；由于 GRBL 会把其中某些字节当作命令，原样输出的行会把它们写成 `_`；注释之外出现此类字符时 `stream` 会停止。
 * **旋转轴 A、B、C 会被插值：** 切削移动被切成若干段时，其 `A`、`B`、`C` 字从原来的值沿直线变到移动给出的值（它们是模态的，初始为 0），小数位数与 X、Y、Z 相同；最后一段恰好落在目标值上，工作台的 Z 仍然只由 X 和 Y 得出。没有旋转轴字的程序与以前写法完全相同。
 * **A 轴转动的 Z 补偿：** 使用 `a-axis-compensation = tilt` 和 `a-axis-radius-mm = r`（或 `--a-compensation tilt --a-radius r`）时，每条写出的移动的 Z 在工作台高度之后再加上 `r * (1 - cos A)`，A 以度为单位，取移动结束时的值（逐段插值）；默认为 `off`，不会改变任何输出，应用时会在错误输出上给出提示。公式见 `docs/a-axis-compensation.md`。
-* **B 轴和 C 轴：** B 轴（绕 Y 轴旋转）有与 A 轴相同的补偿，并有自己的半径（文件中为 `b-axis-compensation = tilt` 和 `b-axis-radius-mm`，命令行为 `--b-compensation` 和 `--b-radius`），两者相加；C 轴绕 Z 轴旋转，不改变高度，因此不需要补偿（其字与 A、B 一样被保留并插值）。模拟机器会遍历校平后的程序并检查工作台下的深度；尚未在带旋转轴的机器上运行过。 **省略了某个轴的移动：** 默认认为程序在每个轴上都从 0 开始；`unknown-axis = refuse`（`--unknown-axis refuse`）会在程序尚未设置 X、Y 或 Z 时，拒绝省略该轴的移动，并给出行号。
+* **B 轴和 C 轴：** B 轴（绕 Y 轴旋转）有与 A 轴相同的补偿，并有自己的半径（文件中为 `b-axis-compensation = tilt` 和 `b-axis-radius-mm`，命令行为 `--b-compensation` 和 `--b-radius`），两者相加；C 轴绕 Z 轴旋转，不改变高度，因此不需要补偿（其字与 A、B 一样被保留并插值）。模拟机器会遍历校平后的程序并检查工作台下的深度；尚未在带旋转轴的机器上运行过。 **在已知 X 和 Y 之前的切削：** 默认情况下，省略了程序尚未设置的 X 或 Y 的切削（G1、G2、G3）会被拒绝，并给出行号；`unknown-axis = assume-zero`（`--unknown-axis assume-zero`）则认为程序在每个轴上都从 0 开始。
 * **校平后的程序以标准文件头开头:** 生成程序及其版本、单位、来源程序及其 SHA-256 和刀具,作为标记之前的注释行;测试用套件的读取器重新读取结果,找不到任何警告、进入材料的快速移动或主轴停转时的切削。
 * **可疑读数、地图的粗糙度和未测量的点：** `info` 和 `apply` 会显示地图中读数比其相邻点所给出的值高出或低出超过 `--spike MM`（或设置文件中的 `spike-mm`，0 至 10 mm，默认 0.1，0 表示不检查）的点（探针打滑、针尖下有碎屑），只列出偏离最大的点（坏的角点由其旁边同一直线上的两个点来判断）；除非给出 `--accept-doubtful`（或 `doubtful-readings = accept`），否则 `apply` 不会写出任何内容；`info` 还会输出网格的范围和间距、粗糙度（到最接近平面的距离的均方根）以及未测量点的编号。`--json` 将 `info` 或 `apply` 的结果作为单个 JSON 对象输出，供其他程序使用；`demo-map` 接受 `--noise MM`、`--seed N` 和 `--bad 列,行,MM`，用于生成带有读数误差和一个坏点的模拟地图，以便试验该检查。仅在计算机上测试过。
 * **`.eh3d` 项目内的高度图**（`src/eh3dfile.rs`）：`project save-map` 把高度图存入已有项目 `autolevel/` 分支的 `heightmaps/` 文件夹，`project maps` 列出它们，`project load-map` 把其中一个写回文件。只写这一个分支，文件必须是高度图，含可疑读数的高度图除非给出 `--accept-doubtful` 否则不保存，一个项目最多保存 64 个，高度图绝不会写到项目文件之上。取回的文件由 `apply` 像其他高度图一样检查。
@@ -145,7 +145,7 @@ eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|lig
 
 ## ⚙️ 配置
 
-一个小的设置文件（`键 = 值`，每行一个，`#` 开始注释）保存值得调整的内容；它有很多键（`eh3d-autolevel config` 会全部列出），其中包括 `decimals`，校平后程序中 X、Y、Z 写成几位小数（默认 3，范围 1 到 6）；`max-lines`，校平后程序最多有多少行（默认 5000000，范围 1 到 100000000）。`eh3d-autolevel config` 会打印带有所有默认值的文件（`examples/autolevel.cfg` 就是该文件），`--config FILE` 读取文件，`--decimals N` 和 `--max-lines N` 在命令行给出同样的键并优先于文件。无意义的值会报错并指出其行号。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-autolevel help`）。固定的限制是代码中的具名常量，并有测试覆盖。 `warn-shift-mm` 是 Z 修正量（毫米）的上限，超过时 `apply` 会在错误输出上显示警告（默认 0：不警告；范围 0.001 到 100）；命令行的 `--warn-shift MM` 优先于文件，修正后的程序照常写出。`a-axis-compensation`（`off` 或 `tilt`，默认 `off`，选项 `--a-compensation`）和 `a-axis-radius-mm`（A 轴到切削点的距离，单位毫米，范围 -1000 到 1000，`tilt` 时不能为 0，选项 `--a-radius`）会把 A 轴转动带来的修正量加到 Z 上（见 `docs/a-axis-compensation.md`）；选项优先于文件。 `spike-mm` 是地图中某个点的读数与其相邻点所给出的值相差多少（mm，默认 0.1，范围 0 至 10；0 表示不检查）时，`apply` 和 `info` 才会把它显示为可疑读数；命令行中用 `--spike MM` 指定，优先于文件。 `arcs`（`refuse` 或 `cut`，默认 `refuse`，`--arcs`）和 `arc-tolerance-mm`（0.001 到 1，默认 0.01，`--arc-tolerance`）决定圆弧是否被切成小段，以及小段可偏离圆弧多远；`stream-min-z-mm`（默认 -10）、`stream-max-shift-mm`（默认 2，0 表示不限）、`stream-outside-mm`（默认 0）和 `stream-safe-z-mm`（默认 5）是 `stream` 发射器的上限。 当 Z 的校正量在任一方向超过 `apply-max-shift-mm`（默认 2 mm，0 表示不限制，范围 0.001 到 100；`--max-shift MM`），或校正后的 Z 低于 `apply-min-z-mm`（默认 -10 mm，范围 -1000 到 0；`--min-z MM`）时，`apply` 同样不写出任何内容，空运行也会失败：偏差数毫米的读数会让刀具扎进板子。`doubtful-readings`（默认 `refuse`，或 `accept`；`--accept-doubtful`）决定带有可疑读数的地图是否仍然写出。
+一个小的设置文件（`键 = 值`，每行一个，`#` 开始注释）保存值得调整的内容；它有很多键（`eh3d-autolevel config` 会全部列出），其中包括 `decimals`，校平后程序中 X、Y、Z 写成几位小数（默认 3，范围 1 到 6）；`max-lines`，校平后程序最多有多少行（默认 5000000，范围 1 到 100000000）。`eh3d-autolevel config` 会打印带有所有默认值的文件（`examples/autolevel.cfg` 就是该文件），`--config FILE` 读取文件，`--decimals N` 和 `--max-lines N` 在命令行给出同样的键并优先于文件。无意义的值会报错并指出其行号。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-autolevel help`）。固定的限制是代码中的具名常量，并有测试覆盖。 `warn-shift-mm` 是 Z 修正量（毫米）的上限，超过时 `apply` 会在错误输出上显示警告（默认 0：不警告；范围 0.001 到 100）；命令行的 `--warn-shift MM` 优先于文件，修正后的程序照常写出。`a-axis-compensation`（`off` 或 `tilt`，默认 `off`，选项 `--a-compensation`）和 `a-axis-radius-mm`（A 轴到切削点的距离，单位毫米，范围 -1000 到 1000，`tilt` 时不能为 0，选项 `--a-radius`）会把 A 轴转动带来的修正量加到 Z 上（见 `docs/a-axis-compensation.md`）；选项优先于文件。 `spike-mm` 是地图中某个点的读数与其相邻点所给出的值相差多少（mm，默认 0.1，范围 0 至 10；0 表示不检查）时，`apply` 和 `info` 才会把它显示为可疑读数；命令行中用 `--spike MM` 指定，优先于文件。 `arcs`（`refuse` 或 `cut`，默认 `refuse`，`--arcs`）和 `arc-tolerance-mm`（0.001 到 1，默认 0.01，`--arc-tolerance`）决定圆弧是否被切成小段，以及小段可偏离圆弧多远；`stream-min-z-mm`（默认 -10）、`stream-max-shift-mm`（默认 2，0 表示不限）、`stream-outside-mm`（默认 0）和 `stream-safe-z-mm`（默认 5）是 `stream` 发射器的上限。 当 Z 的校正量在任一方向超过 `apply-max-shift-mm`（默认 2 mm，0 表示不限制，范围 0.001 到 100；`--max-shift MM`），或校正后的 Z 低于 `apply-min-z-mm`（默认 -10 mm，范围 -1000 到 0；`--min-z MM`）时，`apply` 同样不写出任何内容，空运行也会失败：偏差数毫米的读数会让刀具扎进板子。`doubtful-readings`（默认 `refuse`，或 `accept`；`--accept-doubtful`）决定带有可疑读数的地图是否仍然写出。当程序超出测量区域时，`apply` 会发出警告；超出超过 `apply-outside-mm`（默认 1 mm，范围 0 到 100；`--max-outside MM`）时不写出任何内容，空运行也会失败。
 
 **服务器模式。** `apply --to-server` 会把修正后的程序连同地图、方法和运行数据作为工件保存到 EH3D 服务器，`info --json --to-server` 保存地图的 JSON，`demo-map --to-server` 保存刚写出的地图，供套件中的其他程序（ISOCAM 也会读取高度图）在那里找到。 连接使用套件统一的客户端（EH3D-COMMON 的 `eh3d-serverclient`），其键写在设置文件中：`server_address`（`host:port`，为空表示关闭）、`server_token`（只写，从不显示）、`server_machine`、`server_timeout_s`（1 到 120，默认 15）、`server_retries`（0 到 5，默认 2）、`server_mdns`（默认 `off`）和 `server_max_answer_mib`（1 到 256，默认 8）。服务器的拒绝会按其代码以系统语言说明。`eh3d-autolevel server status --config FILE` 显示设置（令牌显示为 `***`）和服务器的回答。没有地址就不会发送任何内容，本地工作也从不依赖服务器。
 
@@ -165,7 +165,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 测试
 
-测试套件有 375 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 380 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 

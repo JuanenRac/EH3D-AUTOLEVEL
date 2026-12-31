@@ -201,6 +201,10 @@ fn the_window_says_points_outside_the_map_and_marks_a_made_up_one() {
     assert!(w.open_program(program.as_ref()), "{:?}", w.status);
     assert!(w.simulate());
     let out = dir.join("out.nc");
+    // this far outside nothing is written
+    assert!(!w.export_program(&out), "{:?}", w.status);
+    assert!(!out.exists());
+    w.limits.outside_mm = 100_000.0;
     assert!(w.export_program(&out), "{:?}", w.status);
     let text = w.status.text(Lang::En);
     assert!(text.contains("outside the measured area"), "{text}");

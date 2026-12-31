@@ -85,6 +85,7 @@ fn accepted_doubtful_readings_still_meet_the_limit_of_the_correction() {
         doubtful: Doubtful::Accept,
         max_shift_mm: 0.0,
         min_z_mm: -1.0,
+        ..ApplyLimits::default()
     };
     let refusal = check(&r, &out, &[], &deep).unwrap_err();
     assert!(
@@ -96,6 +97,7 @@ fn accepted_doubtful_readings_still_meet_the_limit_of_the_correction() {
         doubtful: Doubtful::Accept,
         max_shift_mm: 0.0,
         min_z_mm: -1000.0,
+        ..ApplyLimits::default()
     };
     assert!(check(&r, &out, &[], &open).is_ok());
 }
@@ -112,6 +114,10 @@ fn the_refusals_are_told_in_the_eight_languages() {
     let map = map_with(4, -3.0);
     let first = spikes(&map, 0.1)[0];
     for refusal in [
+        Refusal::OutsideMap {
+            distance_mm: 3.0,
+            limit_mm: 1.0,
+        },
         Refusal::Doubtful { count: 1, first },
         Refusal::ShiftTooLarge {
             shift_mm: -2.5,
@@ -283,4 +289,76 @@ fn the_turn_of_the_rotary_axes_does_not_count_against_the_limit_of_the_map() {
     assert!(r.shift_max > 40.0, "{r:?}");
     assert!(r.table_shift_max.abs() < 1e-9, "{r:?}");
     assert!(check(&r, &out, &[], &ApplyLimits::default()).is_ok());
+}
+
+/// A cut to `end` mm in X over the flat map of 20 x 20 mm.
+fn cut_to(end: f64) -> String {
+    format!("G21\nG90\nG0 Z2\nG0 X0 Y0\nG1 Z-0.1 F100\nG1 X{end} Y0 F300\nG0 Z2\nM2\n")
+}
+
+#[test]
+fn up_to_one_mm_outside_the_map_passes_and_more_is_refused_by_a_setting() {
+    let map = map_with(4, 0.0);
+    let limits = ApplyLimits::default();
+    assert_eq!(limits.outside_mm, 1.0);
+    for end in [20.5, 21.0] {
+        let (out, r) = correct(&cut_to(end), &map, &Options::default()).unwrap();
+        assert!(
+            r.outside_points > 0,
+            "{end}: it is still counted and warned"
+        );
+        assert!(check(&r, &out, &[], &limits).is_ok(), "{end}");
+    }
+    let (out, r) = correct(&cut_to(21.5), &map, &Options::default()).unwrap();
+    let refusal = check(&r, &out, &[], &limits).unwrap_err();
+    assert!(
+        matches!(refusal, Refusal::OutsideMap { distance_mm, limit_mm } if (distance_mm - 1.5).abs() < 1e-9 && limit_mm == 1.0),
+        "{refusal:?}"
+    );
+    let wide = parse("apply-outside-mm = 2\n").unwrap().apply;
+    assert!(check(&r, &out, &[], &wide).is_ok());
+    assert!(parse("apply-outside-mm = -1\n").is_err());
+    assert!(parse("apply-outside-mm = 101\n").is_err());
+    assert!(parse("apply-outside-mm = 1\napply-outside-mm = 1\n").is_err());
+    assert!(default_file().contains("apply-outside-mm = 1\n"));
+}
+
+#[test]
+fn a_lift_before_x_and_y_are_known_is_not_outside_the_map() {
+    // a table that does not reach the origin of the program
+    let mut map = HeightMap::new(Grid::new((50.0, 50.0, 70.0, 70.0), 3, 3));
+    for i in 0..map.grid.len() {
+        map.set(i, 0.0).unwrap();
+    }
+    let opts = Options {
+        reference: (60.0, 60.0),
+        ..Options::default()
+    };
+    let program = "G21\nG90\nG0 Z5\nG0 X55 Y55\nG1 Z-0.1 F100\nG1 X65 Y55\nM2\n";
+    let (out, r) = correct(program, &map, &opts).unwrap();
+    assert_eq!((r.outside_points, r.outside_max_mm), (0, 0.0), "{out}");
+}
+
+#[test]
+fn apply_on_the_command_line_writes_nothing_more_than_the_limit_outside_the_map() {
+    let dir = scratch("outside");
+    let (map, program, out) = (dir.join("map.txt"), dir.join("job.nc"), dir.join("out.nc"));
+    std::fs::write(&map, map_with(4, 0.0).to_text()).unwrap();
+    let (map, program, out) = (
+        map.to_str().unwrap(),
+        program.to_str().unwrap(),
+        out.to_str().unwrap(),
+    );
+    std::fs::write(program, cut_to(20.8)).unwrap();
+    let (code, _, err) = run(&["apply", map, program, out]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(err.contains("outside the measured area"), "{err}");
+    std::fs::remove_file(out).unwrap();
+    std::fs::write(program, cut_to(25.0)).unwrap();
+    let (code, _, err) = run(&["apply", map, program, out]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("apply-outside-mm"), "{err}");
+    assert!(!std::path::Path::new(out).exists());
+    let (code, _, err) = run(&["apply", map, program, out, "--max-outside", "5"]);
+    assert_eq!(code, Some(0), "{err}");
 }

@@ -56,6 +56,7 @@ pub enum Msg {
     ApplyShiftRefused,
     ApplyTooDeepRefused,
     ApplyDoubtfulRefused,
+    ApplyOutsideRefused,
     AcceptDoubtful,
     Failed,
     Written,
@@ -150,7 +151,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 107] = [
+    pub const ALL: [Msg; 108] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -167,6 +168,7 @@ impl Msg {
         Msg::ApplyShiftRefused,
         Msg::ApplyTooDeepRefused,
         Msg::ApplyDoubtfulRefused,
+        Msg::ApplyOutsideRefused,
         Msg::AcceptDoubtful,
         Msg::Failed,
         Msg::Written,
@@ -402,6 +404,16 @@ impl Msg {
                 "レベリング後のプログラムの {0} 行目が Z{1} まで下がり、許容される最も深い Z {2} mm (apply-min-z-mm) を下回るため何も書き出しません。マップを確認するか --min-z で限度を下げてください",
                 "调平后程序的第 {0} 行下降到 Z{1}，低于允许的最深 Z {2} mm (apply-min-z-mm)，因此不写入任何内容；请检查地图或用 --min-z 降低限值",
                 "A linha {0} do programa nivelado desce até Z{1}, abaixo do Z mais fundo permitido de {2} mm (apply-min-z-mm), por isso nada é escrito; verifique o mapa ou baixe o limite com --min-z",
+            ],
+            Msg::ApplyOutsideRefused => [
+                "The program goes {0} mm outside the measured area, more than the {1} mm allowed (apply-outside-mm), so nothing is written; measure the whole area of the job or raise the limit with --max-outside",
+                "El programa sale {0} mm del área medida, más de los {1} mm permitidos (apply-outside-mm), así que no se escribe nada; mide toda el área del trabajo o sube el límite con --max-outside",
+                "Das Programm geht {0} mm über die vermessene Fläche hinaus, mehr als die erlaubten {1} mm (apply-outside-mm), daher wird nichts geschrieben; die ganze Fläche des Auftrags vermessen oder die Grenze mit --max-outside anheben",
+                "Le programme sort de {0} mm de la zone mesurée, plus que les {1} mm permis (apply-outside-mm), donc rien n'est écrit ; mesurez toute la zone du travail ou relevez la limite avec --max-outside",
+                "Il programma esce di {0} mm dall'area misurata, più dei {1} mm consentiti (apply-outside-mm), quindi non si scrive nulla; misura tutta l'area del lavoro o alza il limite con --max-outside",
+                "プログラムが測定範囲の {0} mm 外に出ています。許容値 {1} mm (apply-outside-mm) を超えるため何も書き出しません。ジョブの範囲全体を測定するか、--max-outside で上限を上げてください",
+                "程序超出测量区域 {0} mm，超过允许的 {1} mm (apply-outside-mm)，因此不写入任何内容；请测量整个加工区域，或用 --max-outside 放宽限制",
+                "O programa sai {0} mm da área medida, mais do que os {1} mm permitidos (apply-outside-mm), por isso nada é escrito; meça toda a área do trabalho ou aumente o limite com --max-outside",
             ],
             Msg::ApplyDoubtfulRefused => [
                 "The map has {0} doubtful readings (the first is point {1}, {2} mm off its neighbours), so nothing is written; probe those points again, or write it anyway with --accept-doubtful (doubtful-readings = accept)",

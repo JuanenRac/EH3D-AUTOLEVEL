@@ -277,8 +277,10 @@ fn the_command_line_takes_the_start_from_a_place_or_from_a_saved_report() {
     let (ok, _, e) = run(&["apply", &map, &prog, &out, "--start-report", &report]);
     assert!(ok, "{e}");
     assert_eq!(first_move(&out), with_place);
-    // without it the move starts from Y = 0
-    assert!(run(&["apply", &map, &prog, &out]).0);
+    // without it the first cut does not say where Y is, and it is refused unless it is asked to take 0
+    let (ok, _, e) = run(&["apply", &map, &prog, &out]);
+    assert!(!ok && e.contains("unknown-axis"), "{e}");
+    assert!(run(&["apply", &map, &prog, &out, "--unknown-axis", "assume-zero"]).0);
     assert_eq!(word(&first_move(&out), 'Y'), Some(0.0));
     // both together, a place that is not X,Y,Z, a missing or useless report: errors that name the option
     let (ok, _, e) = run(&[
