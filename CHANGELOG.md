@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.6] - Stricter checks outside the measured area and safer rapid moves
+
 ### Changed
 
 - **Before updating:** `apply` refuses a program that goes more than 1 mm outside the measured area, and a first cut without a known X and Y is refused unless the setting says otherwise.
@@ -28,6 +30,7 @@ All notable changes to this project are documented here.
 ### Changed
 
 - **Pictures of the README:** the window is taken again, wide enough to show the whole bar of buttons.
+- **The shared libraries are pinned again:** the workflows build against EH3D-COMMON v0.5.7 and EH3D-CORE-LIBS v0.2.6.
 
 ## [0.2.5] - AutoLevel: new shared base and fixes
 

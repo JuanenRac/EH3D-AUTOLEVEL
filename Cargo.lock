@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-autolevel"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "eframe",
  "eh3d-controller",
@@ -820,11 +820,11 @@ version = "0.0.1"
 
 [[package]]
 name = "eh3d-parser-common"
-version = "0.2.4"
+version = "0.2.6"
 
 [[package]]
 name = "eh3d-parser-gcode"
-version = "0.2.4"
+version = "0.2.6"
 dependencies = [
  "eh3d-parser-common",
 ]
