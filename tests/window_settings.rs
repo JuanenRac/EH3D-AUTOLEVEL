@@ -18,11 +18,7 @@ fn the_window_keeps_the_limits_of_a_settings_file() {
     for i in 0..map.grid.len() {
         map.set(i, 0.0).unwrap();
     }
-    let (cfg, table, program) = (
-        dir.join("my.cfg"),
-        dir.join("map.txt"),
-        dir.join("job.nc"),
-    );
+    let (cfg, table, program) = (dir.join("my.cfg"), dir.join("map.txt"), dir.join("job.nc"));
     std::fs::write(&cfg, "apply-outside-mm = 0\n").unwrap();
     std::fs::write(&table, map.to_text()).unwrap();
     // half a millimetre outside: inside the default of 1 mm, outside a limit of 0
@@ -39,10 +35,18 @@ fn the_window_keeps_the_limits_of_a_settings_file() {
     assert!(window.open_dropped(&program), "{:?}", window.status);
     let out = dir.join("out.nc");
     assert!(!window.export_program(&out));
-    assert!(matches!(window.status, Status::Refused(_)), "{:?}", window.status);
+    assert!(
+        matches!(window.status, Status::Refused(_)),
+        "{:?}",
+        window.status
+    );
     assert!(!out.exists());
 
     std::fs::write(&cfg, "no-such-key = 1\n").unwrap();
     assert!(!window.open_dropped(&cfg));
-    assert!(matches!(window.status, Status::Failed(_)), "{:?}", window.status);
+    assert!(
+        matches!(window.status, Status::Failed(_)),
+        "{:?}",
+        window.status
+    );
 }
