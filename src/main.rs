@@ -46,7 +46,7 @@ const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the 
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
   eh3d-autolevel info MAP.txt [--spike MM] [--config FILE] [--map-name NAME] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
   eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
-  eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui): with no arguments, with files (a program, a map) or with gui it opens; the commands above never open it
+  eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui): with no arguments, with files (a program, a map, a settings file ending in .cfg) or with gui it opens; the commands above never open it
   eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
 --to-server (apply, info --json and demo-map) keeps the corrected program, the JSON of info or the map on the EH3D server as an artifact, with the values of the run; it needs --config FILE with server_address and server_token and is refused before any work when they are missing (and with --dry-run, which writes nothing).

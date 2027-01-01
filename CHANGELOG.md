@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings in the window:** a settings file (`.cfg`) dropped on the window, or given with the files it opens, sets its limits (`apply-outside-mm`, `apply-max-shift-mm`, `apply-min-z-mm`, `doubtful-readings`, `spike-mm`) and its options, as `apply --config` does. Before, the window always kept the defaults.
+
 ## [0.2.6] - Stricter checks outside the measured area and safer rapid moves
 
 ### Changed
