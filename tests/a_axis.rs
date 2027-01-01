@@ -110,9 +110,10 @@ fn the_axis_is_modal_a_move_without_a_word_keeps_the_correction_of_where_it_stan
     .unwrap();
     assert_eq!(
         out,
-        "G0 X0.000 Y0.000\nG1 X10.000 Y0.000 Z50.000 A90\nG1 X20.000 Y0.000 Z50.000\nG1 A180\nG1 X30.000 Y0.000 Z100.000\n"
+        "G0 X0.000 Y0.000\nG1 X10.000 Y0.000 Z50.000 A90\nG1 X20.000 Y0.000 Z50.000\nG1 A180 Z100.000\nG1 X30.000 Y0.000 Z100.000\n"
     );
-    assert_eq!(r.a_corrected, 3);
+    // the line with only A takes the Z of its new angle with it
+    assert_eq!(r.a_corrected, 4);
     assert!((r.a_shift_max - 100.0).abs() < 1e-9);
 }
 

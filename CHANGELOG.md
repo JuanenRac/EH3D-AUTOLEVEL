@@ -4,10 +4,26 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Before updating:** `apply` refuses a program that goes more than 1 mm outside the measured area, and a first cut without a known X and Y is refused unless the setting says otherwise.
+- **Outside the measured area:** up to `apply-outside-mm` (1 mm by default, 0 to 100; `--max-outside`) `apply` and the window warn and write; farther than that nothing is written. A lift before X and Y are known is no longer counted as outside. The window keeps the default. Tried on a computer only.
+- **A cut before X and Y are known** (G1, G2, G3) is refused by default (`unknown-axis = refuse`; `assume-zero` gives the old behaviour). Rapid moves are not refused, and with `refuse` they no longer are when an axis is missing.
+
 ### Fixed
 
+- **Rapid moves over the table:** a `G0` that would cross the table where the program keeps the tool above it is refused with its line.
+- **Subprograms and arcs:** `M97`, `M98` and `O` lines are refused, and the end of an arc may be at most 0.05 mm off its circle however large the radius is.
+- **Rotary compensation:** a turn of A or B on a line of its own takes the Z of its new angle.
+- **Stream:** a map with doubtful readings is refused as `apply` refuses it (`--spike`, `--accept-doubtful`); `--out` writes the header and the mark, so that it cannot be levelled twice; a stop before X and Y are known lifts over the highest point of the map.
+- **Small maps:** `check` says how many points it has nothing to compare with.
+- **Settings file:** `info` and `check --config` read `spike-mm`.
+- **Window:** it says how many points lie outside the measured area, marks a program levelled with a simulated map, and asks before it replaces a file that is not its own.
+- **build.bat:** ends with a code of failure when the build fails or Rust is missing.
+- **Documents:** the exit code of an inconclusive stream, the number of settings, what may be written over and what the window has been seen doing now match the program.
 - **A change of work origin is refused:** a program that names another origin (G54 to G59) after a move was levelled with the heights of the first one, and the rewritten moves could carry an X or a Y of the old origin into the new one. It is now refused with its line, also when no origin had been named before the first move. The same origin again, and a change before anything moves, are accepted; with a start position, two different origins are refused.
 - **Window:** the bar of buttons goes to a second row when it does not fit; the options to write anyway no longer push the choice of language out of the window.
+- **Register of requirements:** the totals in the register and in the status page count the new requirement about moves outside the measured area.
 
 ### Changed
 

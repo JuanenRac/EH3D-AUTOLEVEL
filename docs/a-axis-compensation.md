@@ -81,4 +81,4 @@ cut in pieces. Nothing has run on a machine with rotary axes.
 
 ## A move that leaves out an axis
 
-The program is taken to start at 0 on every axis, so a move that leaves out X, Y or Z before the program has set it is corrected as if that axis stood at 0. With `unknown-axis = refuse` in the settings file (or `--unknown-axis refuse`) such a move is refused, with the number of the line.
+A rapid move that leaves out an axis the program has not set yet is corrected as if that axis stood at 0. A cut (G1, G2, G3) that leaves out an X or a Y not set yet is refused, with the number of the line; with `unknown-axis = assume-zero` in the settings file (or `--unknown-axis assume-zero`) it is taken to start at 0 as well.

@@ -129,6 +129,8 @@ pub struct Streamer<'a> {
     /// here and not asked to the leveller, which has already taken in a line that the limits then refuse.
     standing_z: f64,
     standing_shift: f64,
+    /// Whether the lines given out have said where X and Y are.
+    standing_known: bool,
     /// The option of the same name of [`Options`].
     accept_isocam_levelled: bool,
 }
@@ -168,6 +170,7 @@ impl<'a> Streamer<'a> {
             halted: None,
             standing_z,
             standing_shift,
+            standing_known: opts.start.is_some(),
         })
     }
 
@@ -241,6 +244,7 @@ impl<'a> Streamer<'a> {
             self.standing_z = z;
             self.standing_shift = self.leveller.last_shift();
         }
+        self.standing_known = self.leveller.knows_place();
         self.line = n;
         self.sent += lines.len();
         Ok(lines)
@@ -264,7 +268,13 @@ impl<'a> Streamer<'a> {
     /// What a sender should do after a stop: the spindle off, and a lift to the safe Z (with the correction of the place), never lower than where the tool stands.
     /// The place and the correction are those of the last line that was given out: nothing of a refused line has a say in them.
     pub fn safe_lines(&self) -> Vec<String> {
-        let z = (self.limits.safe_z_mm + self.standing_shift).max(self.standing_z);
+        // where the place is not known the tool may be over the highest point of the table
+        let shift = if self.standing_known {
+            self.standing_shift
+        } else {
+            self.standing_shift.max(self.leveller.highest_lift())
+        };
+        let z = (self.limits.safe_z_mm + shift).max(self.standing_z);
         vec!["M5".to_string(), format!("G0 Z{}", coord(z, self.decimals))]
     }
 }

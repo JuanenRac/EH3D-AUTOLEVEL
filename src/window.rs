@@ -10,7 +10,9 @@
 use crate::apply_limits::{self, ApplyLimits, Doubtful, Refusal};
 use crate::config::DEFAULT_SPIKE_MM;
 use crate::eh3dfile;
-use crate::gcode::{correct, mark_with_source, words, Options, Report, DEFAULT_MAX_OUTPUT_LINES};
+use crate::gcode::{
+    correct, levelled_line, mark_with_source, words, Options, Report, DEFAULT_MAX_OUTPUT_LINES,
+};
 use crate::lang::{fill, Lang, Msg};
 use crate::surface::{height, spikes, Method};
 use crate::viewport::Viewport;
@@ -389,6 +391,10 @@ pub enum Status {
     },
     Computed(Box<Report>),
     Written(String),
+    /// Written, with points outside the measured area: the file, how many points and how far the farthest is; then the lines with characters GRBL obeys at once and the first one.
+    WrittenOutside(String, usize, f64, usize, usize),
+    /// The file to write exists and is not one of this program: asking for the same name again replaces it.
+    Exists(String),
     /// Written, with comments that hold characters GRBL obeys at once: the file, how many lines and the first one.
     WrittenRealtime(String, usize, usize),
     NeedProgram,
@@ -397,7 +403,7 @@ pub enum Status {
     SameFile(String),
     /// The reference point lies this many mm outside the measured area: every height would be a guess, and nothing is written unless the box allows it.
     ReferenceOutside(f64),
-    /// The levelled program breaks one of the limits of `apply` (a doubtful reading, a correction too large, a Z too deep): nothing is written.
+    /// The levelled program breaks one of the limits of `apply` (a doubtful reading, a program too far outside the map, a correction too large, a Z too deep): nothing is written.
     Refused(Refusal),
     Failed(String),
 }
@@ -410,6 +416,7 @@ impl Status {
                 | Status::NeedMap
                 | Status::BadValue(_)
                 | Status::SameFile(_)
+                | Status::Exists(_)
                 | Status::ReferenceOutside(_)
                 | Status::Refused(_)
                 | Status::Failed(_)
@@ -441,6 +448,10 @@ impl Status {
                         &format!("{:+.4}", r.shift_max),
                     ],
                 );
+                if r.outside_points > 0 {
+                    text.push_str(" - ");
+                    text.push_str(&outside_text(lang, r.outside_points, r.outside_max_mm));
+                }
                 if r.realtime_lines > 0 {
                     text.push_str(" - ");
                     text.push_str(&realtime_text(
@@ -452,6 +463,19 @@ impl Status {
                 text
             }
             Status::Written(name) => fill(Msg::Written.tr(lang), &[name]),
+            Status::WrittenOutside(name, points, mm, lines, first) => {
+                let mut text = format!(
+                    "{} - {}",
+                    fill(Msg::Written.tr(lang), &[name]),
+                    outside_text(lang, *points, *mm)
+                );
+                if *lines > 0 {
+                    text.push_str(" - ");
+                    text.push_str(&realtime_text(lang, *lines, *first));
+                }
+                text
+            }
+            Status::Exists(name) => fill(Msg::FileExists.tr(lang), &[name]),
             Status::WrittenRealtime(name, lines, first) => format!(
                 "{} - {}",
                 fill(Msg::Written.tr(lang), &[name]),
@@ -469,6 +493,28 @@ impl Status {
             Status::Failed(e) => fill(Msg::Failed.tr(lang), &[e]),
         }
     }
+}
+
+/// The sentence about the points that lie outside the measured area.
+fn outside_text(lang: Lang, points: usize, mm: f64) -> String {
+    fill(
+        Msg::OutsideWritten.tr(lang),
+        &[&points.to_string(), &format!("{mm:.2}")],
+    )
+}
+
+/// The comment of a program levelled with a map that was made up and not measured.
+const SIMULATED_NOTE: &str =
+    "(SIMULATED height map: the heights are made up and no table was measured)";
+
+/// The program with [`SIMULATED_NOTE`] in front, after the `%` that may open it.
+fn with_simulated_note(program: &str) -> String {
+    for lead in ["%\r\n", "%\n"] {
+        if let Some(rest) = program.strip_prefix(lead) {
+            return format!("{lead}{SIMULATED_NOTE}\n{rest}");
+        }
+    }
+    format!("{SIMULATED_NOTE}\n{program}")
 }
 
 /// The sentence about the comments that hold a character GRBL obeys at once, with its code.
@@ -508,6 +554,8 @@ pub struct Window {
     pub limits: ApplyLimits,
     /// A project that keeps several maps and waits for one to be chosen, with their names.
     pub project_maps: Option<(PathBuf, Vec<String>)>,
+    /// The existing file the last export asked about: exporting to it again replaces it.
+    confirm_overwrite: Option<PathBuf>,
 }
 
 impl Window {
@@ -533,6 +581,7 @@ impl Window {
             accept_doubtful: false,
             limits: ApplyLimits::default(),
             project_maps: None,
+            confirm_overwrite: None,
         }
     }
 
@@ -599,6 +648,7 @@ impl Window {
             reference: (self.number(Key::RefX)?, self.number(Key::RefY)?),
             method: self.method,
             max_output_lines: self.whole(Key::MaxLines, 1.0, 100_000_000.0)?,
+            unknown_axis: crate::config::Settings::default().unknown_axis,
             ..Options::default()
         })
     }
@@ -937,16 +987,33 @@ impl Window {
             .program
             .as_ref()
             .map(|p| (name_of(&p.path), source_bytes(&p.text, p.latin1)));
+        // only the mark of a levelled program says that a file is one that may be replaced without asking
+        let ours = read_text(path).is_ok_and(|old| levelled_line(&old).is_some());
+        if path.exists() && !ours && self.confirm_overwrite.as_deref() != Some(path) {
+            self.confirm_overwrite = Some(path.to_path_buf());
+            self.status = Status::Exists(name_of(path));
+            return false;
+        }
+        // a map without a file is a simulated one
+        let noted = if file.path.is_none() {
+            with_simulated_note(&done.text)
+        } else {
+            done.text.clone()
+        };
         let text = mark_with_source(
-            &done.text,
+            &noted,
             &file.map,
             &done.options,
             source.as_ref().map(|(n, b)| (n.as_str(), b.as_slice())),
         );
         let (lines, first) = (done.report.realtime_lines, done.report.realtime_first_line);
+        let (points, away) = (done.report.outside_points, done.report.outside_max_mm);
         match write_atomic(path, &text) {
             Ok(()) => {
-                self.status = if lines > 0 {
+                self.confirm_overwrite = None;
+                self.status = if points > 0 {
+                    Status::WrittenOutside(name_of(path), points, away, lines, first)
+                } else if lines > 0 {
                     Status::WrittenRealtime(name_of(path), lines, first)
                 } else {
                     Status::Written(name_of(path))
@@ -979,8 +1046,16 @@ impl Window {
                 Status::Failed(fill(Msg::OutputIsProject.tr(self.lang), &[&name_of(path)]));
             return false;
         }
+        // the map that is open may be written back; any other file that exists is asked about first
+        let its_own = file.path.as_deref().is_some_and(|m| same_file(m, path));
+        if path.exists() && !its_own && self.confirm_overwrite.as_deref() != Some(path) {
+            self.confirm_overwrite = Some(path.to_path_buf());
+            self.status = Status::Exists(name_of(path));
+            return false;
+        }
         match write_atomic(path, &file.map.to_text()) {
             Ok(()) => {
+                self.confirm_overwrite = None;
                 self.status = Status::Written(name_of(path));
                 true
             }

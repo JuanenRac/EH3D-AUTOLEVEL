@@ -34,17 +34,17 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-autolevel: corrects the Z of a G-code program with the height map of the table
 
-  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--map-name NAME] [--json]
-  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--allow-reference-outside] [--map-name NAME] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
+  eh3d-autolevel apply MAP.txt IN.nc OUT.nc [--segment 1.0] [--ref X,Y] [--bicubic] [--max-lines 5000000] [--decimals 3] [--warn-shift MM] [--a-compensation off|tilt] [--a-radius MM] [--spike MM] [--accept-doubtful] [--max-shift MM] [--min-z MM] [--max-outside MM] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--dry-run] [--allow-reference-outside] [--map-name NAME] [--json]
+  eh3d-autolevel stream MAP.txt IN.nc [--out FILE] [--segment 1.0] [--ref X,Y] [--bicubic] [--arcs refuse|cut] [--arc-tolerance MM] [--relative refuse|convert] [--inches refuse|convert] [--start X,Y,Z | --start-report FILE] [--config FILE] [--spike MM] [--accept-doubtful] [--allow-reference-outside] [--map-name NAME] [--json]   levels the program line by line as an emitter would send it, to a simulated machine; exit code 1 when it stops or is inconclusive
   eh3d-autolevel project save-map PROJECT.eh3d MAP.txt [--name NAME] [--spike MM] [--accept-doubtful]   keeps a height map in the folder heightmaps/ of the branch autolevel/ of a .eh3d project (the project must exist)
   eh3d-autolevel project maps PROJECT.eh3d [--json]   the maps the project keeps, with the points measured of each
   eh3d-autolevel project load-map PROJECT.eh3d NAME OUT.txt   writes a map of the project to a file (never over the project)
   eh3d-autolevel project remove-map PROJECT.eh3d NAME   takes a map out of the project
-  eh3d-autolevel check MAP.txt|PROJECT.eh3d [--map-name NAME] [--spike MM] [--report FILE] [--json]   validates a map (every point measured, no doubtful reading), or every map of a project; exit code 1 when one does not pass
+  eh3d-autolevel check MAP.txt|PROJECT.eh3d [--map-name NAME] [--spike MM] [--config FILE] [--report FILE] [--json]   validates a map (every point measured, no doubtful reading), or every map of a project; exit code 1 when one does not pass
   eh3d-autolevel probe-sim OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--fault COL,ROW,no-contact|garbled|wrong-point|spike[,MM]] [--attempts N] [--stop-after N] [--resume] [--spike MM] [--report FILE] [--json]   a probing session on the simulated table; exit code 1 when the map does not pass
   eh3d-autolevel config                            every setting with its default, as a file
   eh3d-autolevel server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the settings file) and what the server answers
-  eh3d-autolevel info MAP.txt [--spike MM] [--map-name NAME] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
+  eh3d-autolevel info MAP.txt [--spike MM] [--config FILE] [--map-name NAME] [--json]   how many points, the area, the spread, the tilt and the roughness of the table, the points not measured and the doubtful readings
   eh3d-autolevel demo-map OUT.txt X0 Y0 X1 Y1 COLS ROWS [--noise MM] [--seed N] [--bad COL,ROW,MM]    a map of a simulated tilted table with a bump
   eh3d-autolevel [gui] [FILE...]                   the window (a build with --features gui): with no arguments, with files (a program, a map) or with gui it opens; the commands above never open it
   eh3d-autolevel gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
@@ -57,12 +57,13 @@ The output of apply and of stream --out is never the program or the map that are
 apply also writes nothing (and a dry run fails) when the correction of Z passes --max-shift MM either way (key `apply-max-shift-mm`, 2 by default, 0 for no limit, otherwise 0.001 to 100) or a corrected Z goes below --min-z MM (key `apply-min-z-mm`, -10 by default, -1000 to 0): a reading that is millimetres off would drive the tool into the board. --json prints the result of apply or of info as one JSON object, for other programs, instead of the sentence.
 --noise MM and --seed N of demo-map add to every point of the simulated table a reading error of up to MM (0 to 1; the same seed gives the same map) and --bad COL,ROW,MM adds MM to one point (COL and ROW from 1): a map to try the check of doubtful readings on.
 --decimals N writes X, Y and Z with N decimals (1 to 6, 3 by default); the same key is `decimals = N` in the file of --config, and the option wins over the file. The same goes for --max-lines (key `max-lines`).
---unknown-axis refuse (assume-zero by default: the program starts at 0 on every axis) refuses a move that leaves out X, Y or Z before the program has set it, with the number of the line; the key of the file is `unknown-axis`.
+--unknown-axis refuse (the default) refuses a cut (G1, G2, G3) that leaves out an X or a Y the program has not set yet, with the number of the line; assume-zero takes the program to start at 0 on every axis. The key of the file is `unknown-axis`.
+apply warns when the program goes outside the measured area and writes nothing (and a dry run fails) when it goes more than --max-outside MM outside (key `apply-outside-mm`, 1 by default, from 0 to 100).
 --warn-shift MM (0 by default: no warning; otherwise 0.001 to 100) shows a warning on the error output when the correction of Z passes MM up or down; the program is written all the same. The key in the file is `warn-shift-mm`.
 --a-compensation tilt (off by default) adds r * (1 - cos A) to Z for the turn of the axis A, with r from --a-radius MM (-1000 to 1000, not 0); the keys of the file are `a-axis-compensation` and `a-axis-radius-mm`, and the options win over the file. The axis B (a turn about Y) has the same with --b-compensation tilt and --b-radius MM (`b-axis-compensation`, `b-axis-radius-mm`) and the two add up; the axis C turns about Z and needs none (its words are carried like A and B). A notice on the error output says when it was applied.
 A, B and C are interpolated like X and Y when a cutting move is cut in pieces.
 --arcs cut (refuse by default; key `arcs`) cuts an arc (G2, G3 with R or with the two offsets of its plane: I and J for X and Y, and with G18 K and I, with G19 J and K) in straight pieces that follow the table; --arc-tolerance MM (key `arc-tolerance-mm`, 0.001 to 1, 0.01 by default) is the most a piece may stray from the arc, and a piece is never longer than --segment either.
---start X,Y,Z says where the tool stands when the program starts (as the machine reports it, so with the correction of the table in Z); --start-report FILE reads it from a saved status report of GRBL or answer to M114 of Marlin. Without either the program is taken to start at 0 on every axis.
+--start X,Y,Z says where the tool stands when the program starts (as the machine reports it, so with the correction of the table in Z); --start-report FILE reads it from a saved status report of GRBL or answer to M114 of Marlin. Without either, a first cut that does not give X and Y is refused (see --unknown-axis).
 stream sends the program through the emitter to a simulated machine, line by line, and stops with the exit code 1 (the spindle off and the tool lifted) when a line goes outside the measured area by more than `stream-outside-mm`, would go below `stream-min-z-mm`, gets a correction beyond `stream-max-shift-mm` or cannot be levelled; --out FILE keeps the lines that were sent. Nothing is sent to a real machine. stream refuses, as apply does, when the reference point (--ref) is outside the measured area: it ends with 1, says how far outside the point is and keeps nothing (--out is not written); --allow-reference-outside lets it run. A stream that does not stop is still inconclusive, and ends with 1, when the program has
 no move or, with that option, the reference point is outside the measured area; inconclusive-exit-zero = yes in the file of --config ends it with 0.
 Where apply, stream, info and check take MAP.txt they also take a PROJECT.eh3d: its only height map, or the one named with --map-name.
@@ -231,14 +232,27 @@ fn take_arc_and_start_options(args: &mut Vec<String>, opts: &mut Options) -> Res
 /// `stream MAP.txt IN.nc`: the program goes through the emitter, line by line, to a simulated machine. `Ok(true)` when the verification did not pass: the stream stopped before the
 /// end of the program, or it did not stop and part of the job could not be verified.
 fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
-    let mut opts = Options::default();
+    let mut opts = Options {
+        unknown_axis: config::Settings::default().unknown_axis,
+        ..Options::default()
+    };
     let mut limits = StreamLimits::default();
     let mut exit_zero = false;
+    let mut spike = config::DEFAULT_SPIKE_MM;
+    let mut doubtful_rule = Doubtful::Refuse;
     if let Some(path) = flag(&mut args, "--config")? {
         let settings = config::parse(&read_text(&path)?).map_err(|e| format!("{path}: {e}"))?;
         settings.apply_to(&mut opts);
         limits = settings.stream;
         exit_zero = settings.inconclusive_exit_zero;
+        spike = settings.spike_mm;
+        doubtful_rule = settings.apply.doubtful;
+    }
+    if let Some(s) = flag(&mut args, "--spike")? {
+        spike = config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?;
+    }
+    if switch(&mut args, "--accept-doubtful") {
+        doubtful_rule = Doubtful::Accept;
     }
     take_arc_and_start_options(&mut args, &mut opts)?;
     if let Some(s) = flag(&mut args, "--segment")? {
@@ -263,7 +277,19 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
         never_over_an_input(path, &args[0], &args[1])?;
     }
     let map = load_map(&args[0], map_name.as_deref())?;
-    let (text, _) = read_program_file(&args[1])?;
+    let (text, latin1) = read_program_file(&args[1])?;
+    // the rule of apply for a map with doubtful readings, before anything is sent
+    let doubtful = spikes(&map, spike);
+    for s in &doubtful {
+        eprintln!("warning: {}", spike_text(s));
+    }
+    if let (Doubtful::Refuse, Some(first)) = (doubtful_rule, doubtful.first()) {
+        return Err(apply_limits::Refusal::Doubtful {
+            count: doubtful.len(),
+            first: *first,
+        }
+        .text(Lang::from_env()));
+    }
     let mut machine = SimMachine::new(&map, opts.reference, opts.method);
     let outcome = send_program(&text, &map, &opts, limits, &mut machine)?;
     // a reference point outside the measured area means that every height is taken from a guess: nothing is kept (not even with --out) and the run does not pass, unless it is asked for
@@ -276,10 +302,16 @@ fn stream_command(mut args: Vec<String>) -> Result<bool, String> {
     if let Some(path) = &out_path {
         let mut body: Vec<&str> = outcome.sent.iter().map(String::as_str).collect();
         body.extend(outcome.safe.iter().map(String::as_str));
-        write_atomic(
-            std::path::Path::new(path),
+        // the same header and mark as apply, so that what was sent is never levelled a second time
+        let bytes = source_bytes(&text, latin1);
+        let name = file_name_of(&args[1]);
+        let marked = mark_with_source(
             &format!("{}\n", body.join("\n")),
-        )?;
+            &map,
+            &opts,
+            Some((name.as_str(), bytes.as_slice())),
+        );
+        write_atomic(std::path::Path::new(path), &marked)?;
     }
     let halt_text = outcome.halt.as_ref().map(|h| h.to_string());
     // what a stream that went to the end could not verify: with any of it, not stopping is not a pass
@@ -451,12 +483,26 @@ fn write_report(path: &str, body: &str, inputs: &[&str]) -> Result<(), String> {
 /// `check MAP.txt|PROJECT.eh3d`: `Ok(true)` when a map does not pass.
 fn check_command(mut args: Vec<String>) -> Result<bool, String> {
     let name = flag(&mut args, "--map-name")?;
+    let config_path = flag(&mut args, "--config")?;
+    let mut spike_given = false;
     let spike = match flag(&mut args, "--spike")? {
-        Some(s) => config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?,
+        Some(s) => {
+            spike_given = true;
+            config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?
+        }
         None => config::DEFAULT_SPIKE_MM,
     };
     let report_path = flag(&mut args, "--report")?;
     let json = switch(&mut args, "--json");
+    let spike = match config_path {
+        // the option wins over the file
+        Some(c) if !spike_given => {
+            config::parse(&read_text(&c)?)
+                .map_err(|e| format!("{c}: {e}"))?
+                .spike_mm
+        }
+        _ => spike,
+    };
     finish(&args, 1)?;
     let path = args.first().ok_or("check needs a map or a project")?;
     let lang = Lang::from_env();
@@ -700,7 +746,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     match cmd.as_str() {
         "apply" => {
-            let mut opts = Options::default();
+            let mut opts = Options {
+                unknown_axis: config::Settings::default().unknown_axis,
+                ..Options::default()
+            };
             let mut warn_shift = 0.0;
             let mut spike = config::DEFAULT_SPIKE_MM;
             let mut limits = ApplyLimits::default();
@@ -720,6 +769,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             if let Some(m) = flag(&mut args, "--min-z")? {
                 limits.min_z_mm =
                     apply_limits::parse_min_z(&m).map_err(|e| format!("--min-z: {e}"))?;
+            }
+            if let Some(m) = flag(&mut args, "--max-outside")? {
+                limits.outside_mm =
+                    apply_limits::parse_outside(&m).map_err(|e| format!("--max-outside: {e}"))?;
             }
             if switch(&mut args, "--accept-doubtful") {
                 limits.doubtful = Doubtful::Accept;
@@ -931,9 +984,17 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         "info" => {
             let config_path = flag(&mut args, "--config")?;
+            // the option wins over the file, and the file over the default, as in apply
             let spike = match flag(&mut args, "--spike")? {
                 Some(s) => config::parse_spike(&s).map_err(|e| format!("--spike: {e}"))?,
-                None => config::DEFAULT_SPIKE_MM,
+                None => match &config_path {
+                    Some(c) => {
+                        config::parse(&read_text(c)?)
+                            .map_err(|e| format!("{c}: {e}"))?
+                            .spike_mm
+                    }
+                    None => config::DEFAULT_SPIKE_MM,
+                },
             };
             let json = switch(&mut args, "--json");
             let to_server = switch(&mut args, "--to-server");

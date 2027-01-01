@@ -56,6 +56,7 @@ pub enum Msg {
     ApplyShiftRefused,
     ApplyTooDeepRefused,
     ApplyDoubtfulRefused,
+    ApplyOutsideRefused,
     AcceptDoubtful,
     Failed,
     Written,
@@ -144,10 +145,13 @@ pub enum Msg {
     ReportSession,
     ReportPassed,
     ReportFailed,
+    ReportUnjudged,
+    OutsideWritten,
+    FileExists,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 104] = [
+    pub const ALL: [Msg; 108] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -164,6 +168,7 @@ impl Msg {
         Msg::ApplyShiftRefused,
         Msg::ApplyTooDeepRefused,
         Msg::ApplyDoubtfulRefused,
+        Msg::ApplyOutsideRefused,
         Msg::AcceptDoubtful,
         Msg::Failed,
         Msg::Written,
@@ -252,6 +257,9 @@ impl Msg {
         Msg::ReportSession,
         Msg::ReportPassed,
         Msg::ReportFailed,
+        Msg::ReportUnjudged,
+        Msg::OutsideWritten,
+        Msg::FileExists,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -396,6 +404,16 @@ impl Msg {
                 "レベリング後のプログラムの {0} 行目が Z{1} まで下がり、許容される最も深い Z {2} mm (apply-min-z-mm) を下回るため何も書き出しません。マップを確認するか --min-z で限度を下げてください",
                 "调平后程序的第 {0} 行下降到 Z{1}，低于允许的最深 Z {2} mm (apply-min-z-mm)，因此不写入任何内容；请检查地图或用 --min-z 降低限值",
                 "A linha {0} do programa nivelado desce até Z{1}, abaixo do Z mais fundo permitido de {2} mm (apply-min-z-mm), por isso nada é escrito; verifique o mapa ou baixe o limite com --min-z",
+            ],
+            Msg::ApplyOutsideRefused => [
+                "The program goes {0} mm outside the measured area, more than the {1} mm allowed (apply-outside-mm), so nothing is written; measure the whole area of the job or raise the limit with --max-outside",
+                "El programa sale {0} mm del área medida, más de los {1} mm permitidos (apply-outside-mm), así que no se escribe nada; mide toda el área del trabajo o sube el límite con --max-outside",
+                "Das Programm geht {0} mm über die vermessene Fläche hinaus, mehr als die erlaubten {1} mm (apply-outside-mm), daher wird nichts geschrieben; die ganze Fläche des Auftrags vermessen oder die Grenze mit --max-outside anheben",
+                "Le programme sort de {0} mm de la zone mesurée, plus que les {1} mm permis (apply-outside-mm), donc rien n'est écrit ; mesurez toute la zone du travail ou relevez la limite avec --max-outside",
+                "Il programma esce di {0} mm dall'area misurata, più dei {1} mm consentiti (apply-outside-mm), quindi non si scrive nulla; misura tutta l'area del lavoro o alza il limite con --max-outside",
+                "プログラムが測定範囲の {0} mm 外に出ています。許容値 {1} mm (apply-outside-mm) を超えるため何も書き出しません。ジョブの範囲全体を測定するか、--max-outside で上限を上げてください",
+                "程序超出测量区域 {0} mm，超过允许的 {1} mm (apply-outside-mm)，因此不写入任何内容；请测量整个加工区域，或用 --max-outside 放宽限制",
+                "O programa sai {0} mm da área medida, mais do que os {1} mm permitidos (apply-outside-mm), por isso nada é escrito; meça toda a área do trabalho ou aumente o limite com --max-outside",
             ],
             Msg::ApplyDoubtfulRefused => [
                 "The map has {0} doubtful readings (the first is point {1}, {2} mm off its neighbours), so nothing is written; probe those points again, or write it anyway with --accept-doubtful (doubtful-readings = accept)",
@@ -1296,6 +1314,36 @@ impl Msg {
                 "結果: マップは不合格です",
                 "结果：地图未通过检查",
                 "Resultado: o mapa não é válido",
+            ],
+            Msg::ReportUnjudged => [
+                "Warning: {0} points have no neighbours to compare with, so a wrong reading there would not be seen",
+                "Aviso: {0} puntos no tienen vecinos con los que compararse, así que una lectura mala en ellos no se vería",
+                "Warnung: {0} Punkte haben keine Nachbarn zum Vergleich, ein falscher Messwert dort fiele nicht auf",
+                "Attention : {0} points n'ont pas de voisins à comparer, une mesure fausse n'y serait donc pas vue",
+                "Attenzione: {0} punti non hanno vicini con cui confrontarsi, quindi una lettura errata non si vedrebbe",
+                "警告: {0} 点は比較できる隣の点がないため、誤った測定値があっても分かりません",
+                "警告：{0} 个点没有可比较的相邻点，这些点上的错误读数不会被发现",
+                "Aviso: {0} pontos não têm vizinhos para comparar, por isso uma leitura errada neles não se veria",
+            ],
+            Msg::OutsideWritten => [
+                "{0} points lie outside the measured area, up to {1} mm from it, and use the height of its nearest edge",
+                "{0} puntos quedan fuera del área medida, hasta a {1} mm, y usan la altura de su borde más cercano",
+                "{0} Punkte liegen bis zu {1} mm außerhalb der vermessenen Fläche und nutzen die Höhe des nächsten Randes",
+                "{0} points sont hors de la zone mesurée, jusqu'à {1} mm, et prennent la hauteur du bord le plus proche",
+                "{0} punti sono fuori dall'area misurata, fino a {1} mm, e usano l'altezza del bordo più vicino",
+                "{0} 点が測定範囲の外（最大 {1} mm）にあり、最も近い端の高さを使っています",
+                "{0} 个点位于测量区域之外（最远 {1} mm），使用最近边缘的高度",
+                "{0} pontos ficam fora da área medida, até {1} mm, e usam a altura da margem mais próxima",
+            ],
+            Msg::FileExists => [
+                "{0} already exists: export again to the same name to replace it",
+                "{0} ya existe: exporta otra vez con el mismo nombre para sustituirlo",
+                "{0} existiert bereits: erneut unter demselben Namen exportieren, um sie zu ersetzen",
+                "{0} existe déjà : exportez de nouveau sous le même nom pour le remplacer",
+                "{0} esiste già: esporta di nuovo con lo stesso nome per sostituirlo",
+                "{0} は既に存在します。置き換えるには同じ名前でもう一度書き出してください",
+                "{0} 已存在：如需替换，请用同一名称再次导出",
+                "{0} já existe: exporte outra vez com o mesmo nome para o substituir",
             ],
         }
     }

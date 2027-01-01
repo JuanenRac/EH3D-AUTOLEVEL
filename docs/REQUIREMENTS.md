@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because nothing of this program has run on a real machine.
 
-The register has 70 requirements: 61 implemented, 7 prototype, 2 planned and 0 validated. By progress: 61 done, 7 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 71 requirements: 62 implemented, 7 prototype, 2 planned and 0 validated. By progress: 62 done, 7 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -38,7 +38,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | ALVL-012 | Codes that move the origin or the offsets are refused and never become moves. | implemented | done | host-test | `autolevel::codes_that_move_the_origin_or_the_offsets_are_refused_and_never_become_moves` | - |
 | ALVL-013 | A map without a usable height is refused instead of writing a Z that is not a number. | implemented | done | host-test | `autolevel::a_map_without_a_usable_height_is_refused_instead_of_writing_nan` | - |
 | ALVL-014 | A program that carries the mark is refused, so that it is never levelled twice. | implemented | done | host-test | `strict::a_levelled_program_carries_a_mark_and_is_refused_the_second_time` | - |
-| ALVL-015 | A move that leaves out an axis not set yet is refused with its line when the setting says so. | implemented | done | host-test | `unknown_axis::with_refuse_a_move_that_leaves_out_an_axis_not_set_yet_is_refused_with_its_line` | Off by default; the default starts every axis at 0. |
+| ALVL-015 | A cut that leaves out an X or a Y not set yet is refused with its line, unless the setting says to take 0. | implemented | done | host-test | `unknown_axis::with_refuse_a_cut_that_leaves_out_an_axis_not_set_yet_is_refused_with_its_line` | On by default in the program; the library takes 0 unless told otherwise. |
 | ALVL-016 | An option written wrong or a word too many is an error that names it. | implemented | done | host-test | `strict::the_command_line_refuses_options_and_words_it_does_not_know` | - |
 | ALVL-017 | A program cut at any byte or fed random text is levelled or refused and never panics. | implemented | done | host-test | `fuzz::a_program_cut_at_any_byte_is_levelled_or_refused_without_a_panic` | Seeded generation, not a continuous fuzzer. |
 | ALVL-018 | A file over the limit of size is refused and a missing one is an error that names it. | implemented | done | host-test | `read_limit::a_file_within_the_limit_is_read_and_a_bigger_one_is_refused` | - |
@@ -129,3 +129,4 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | ALVL-068 | Arcs in the planes of X and Z and of Y and Z are cut into pieces that follow the table. | implemented | done | host-test | `convert::an_arc_of_g18_is_a_circle_in_x_and_z_and_one_of_g19_in_y_and_z` | Only with `arcs = cut`; no arc has been cut on a machine. |
 | ALVL-069 | A program whose comments are written in Latin-1 is levelled, and a file that is not text is refused. | implemented | done | host-test | `convert::a_program_with_latin1_comments_is_levelled_and_anything_else_that_is_not_text_is_refused` | - |
 | ALVL-070 | The window opens the maps of a `.eh3d` project and never writes over a project. | implemented | done | host-test | `convert::the_window_opens_the_only_map_of_a_project_and_asks_when_there_are_several` | The logic is tested without a screen; no person has looked at the drawing. |
+| ALVL-071 | `apply` warns about moves outside the measured area and writes nothing when they go farther than the margin, which is a setting (1 mm by default). | implemented | done | host-test | `apply_limits::up_to_one_mm_outside_the_map_passes_and_more_is_refused_by_a_setting` | Tried on a computer only. |

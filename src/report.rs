@@ -8,7 +8,7 @@
 
 use crate::lang::{fill, Lang, Msg};
 use crate::probe::Session;
-use crate::surface::{missing, rms_from_plane, spikes, Spike};
+use crate::surface::{missing, rms_from_plane, spikes, unjudged, Spike};
 use eh3d_levelling::HeightMap;
 
 /// The most points a report names one by one.
@@ -22,6 +22,8 @@ pub struct Check {
     /// The numbers (from 1) of the points that were not measured.
     pub missing: Vec<usize>,
     pub doubtful: Vec<Spike>,
+    /// The numbers (from 1) of the points the check of doubtful readings could not judge (empty when the check is off).
+    pub unjudged: Vec<usize>,
     /// The limit of the check of doubtful readings, in mm (0: the check is off).
     pub spike_mm: f64,
 }
@@ -33,6 +35,11 @@ impl Check {
             measured: map.measured(),
             missing: missing(map),
             doubtful: spikes(map, spike_mm),
+            unjudged: if spike_mm > 0.0 {
+                unjudged(map)
+            } else {
+                Vec::new()
+            },
             spike_mm,
         }
     }
@@ -129,6 +136,13 @@ pub fn text(name: &str, map: &HeightMap, check: &Check, lang: Lang) -> String {
     } else {
         out.push(say(Msg::ReportNoDoubtCheck, lang, &[]));
     }
+    if !check.unjudged.is_empty() {
+        out.push(say(
+            Msg::ReportUnjudged,
+            lang,
+            &[check.unjudged.len().to_string()],
+        ));
+    }
     let verdict = if check.passed() {
         Msg::ReportPassed
     } else {
@@ -178,8 +192,17 @@ fn numbers(items: impl Iterator<Item = usize>) -> String {
 
 /// The check of one map as one JSON object.
 pub fn json(name: &str, check: &Check) -> String {
+    // said only when there is something to say
+    let unjudged = if check.unjudged.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ",\"unjudged\":[{}]",
+            numbers(check.unjudged.iter().copied())
+        )
+    };
     format!(
-        "{{\"name\":{},\"passed\":{},\"points\":{},\"measured\":{},\"missing\":[{}],\"doubtful\":[{}]}}",
+        "{{\"name\":{},\"passed\":{},\"points\":{},\"measured\":{},\"missing\":[{}],\"doubtful\":[{}]{unjudged}}}",
         json_text(name),
         check.passed(),
         check.points,

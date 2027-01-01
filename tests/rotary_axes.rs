@@ -52,11 +52,11 @@ fn b_gives_the_same_correction_as_a_with_its_own_radius() {
     let (out, r) = correct("G0 X0 Y0\nG1 X10 B90\nG1 B180\n", &table(0.0, 0.0), &opts).unwrap();
     assert_eq!(
         out,
-        "G0 X0.000 Y0.000\nG1 X10.000 Y0.000 Z50.000 B90\nG1 B180\n"
+        "G0 X0.000 Y0.000\nG1 X10.000 Y0.000 Z50.000 B90\nG1 B180 Z100.000\n"
     );
-    // the line with only B has no X, Y or Z: it is carried as it is, the way A is
-    assert_eq!(r.b_corrected, 1);
-    assert!((r.b_shift_max - 50.0).abs() < 1e-9);
+    // the line with only B takes the Z of its new angle with it, the way A does
+    assert_eq!(r.b_corrected, 2);
+    assert!((r.b_shift_max - 100.0).abs() < 1e-9);
     assert_eq!(r.a_corrected, 0);
     let (out, r) = correct(
         "G0 X0 Y0\nG1 X10 Y0 B90 F100\nG1 X20 Y0\n",

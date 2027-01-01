@@ -28,12 +28,12 @@ The program of the suite that takes a G-code program in absolute millimetres and
 ## Where it sits
 
 * **It reads:** a G-code program and a height map as plain files, its settings file and, when asked, the server of the suite.
-* **It writes:** the levelled program (never over the map, and over the program only when asked and with no temporary file left), a map from `demo-map`, the JSON of a result and, when asked, artifacts on the server.
+* **It writes:** the levelled program (never over the map or the program it reads), a map from `demo-map`, the JSON of a result and, when asked, artifacts on the server.
 * **It is read by:** the other programs of the suite through those files (ISOCAM reads the same map format) or through the server; programs exchange work through files or through the server, never by depending on each other.
 * **It depends on:** `EH3D-COMMON` (the map, the client of the server and the readers and simulated machines of the controllers) and `EH3D-CORE-LIBS` (the G-code reader), built next to it as sibling folders.
 
 ## What it never decides
 
-The limits of a machine, its interlocks and its emergency stop belong to the machine and to its controller, not to this program. A levelled program is a program written cleanly, not a verified one: nothing here knows where the machine stops, so a person must check what it writes before anything runs. The rules here can only refuse a program or add a warning, and no setting makes the program write something it would otherwise refuse.
+The limits of a machine, its interlocks and its emergency stop belong to the machine and to its controller, not to this program. A levelled program is a program written cleanly, not a verified one: nothing here knows where the machine stops, so a person must check what it writes before anything runs. The rules here can only refuse a program or add a warning, and only the settings made for it (`--accept-doubtful`, `--allow-reference-outside` and the limits you set) let a program be written that the defaults refuse.
 
 The requirements of the program, with the state of each and the test that shows it, are in `REQUIREMENTS.md`; the state in a paragraph is in `STATUS.md`.
