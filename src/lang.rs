@@ -148,10 +148,11 @@ pub enum Msg {
     ReportUnjudged,
     OutsideWritten,
     FileExists,
+    SettingsOpened,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 108] = [
+    pub const ALL: [Msg; 109] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -260,6 +261,7 @@ impl Msg {
         Msg::ReportUnjudged,
         Msg::OutsideWritten,
         Msg::FileExists,
+        Msg::SettingsOpened,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1344,6 +1346,16 @@ impl Msg {
                 "{0} は既に存在します。置き換えるには同じ名前でもう一度書き出してください",
                 "{0} 已存在：如需替换，请用同一名称再次导出",
                 "{0} já existe: exporte outra vez com o mesmo nome para o substituir",
+            ],
+            Msg::SettingsOpened => [
+                "Settings read from {0}",
+                "Ajustes leídos de {0}",
+                "Einstellungen aus {0} gelesen",
+                "Réglages lus dans {0}",
+                "Impostazioni lette da {0}",
+                "{0} から設定を読み込みました",
+                "已从 {0} 读取设置",
+                "Definições lidas de {0}",
             ],
         }
     }

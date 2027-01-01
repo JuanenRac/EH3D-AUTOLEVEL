@@ -8,7 +8,7 @@
 //! with `gcode::correct` and written with `gcode::mark_with_source`, the same functions as the command line.
 
 use crate::apply_limits::{self, ApplyLimits, Doubtful, Refusal};
-use crate::config::DEFAULT_SPIKE_MM;
+use crate::config::{self, Settings};
 use crate::eh3dfile;
 use crate::gcode::{
     correct, levelled_line, mark_with_source, words, Options, Report, DEFAULT_MAX_OUTPUT_LINES,
@@ -381,6 +381,8 @@ pub enum Status {
         name: String,
         lines: usize,
     },
+    /// A settings file was read: its limits and options are the ones of the window now.
+    SettingsOpened(String),
     MapOpened {
         name: String,
         measured: usize,
@@ -429,6 +431,7 @@ impl Status {
             Status::ProgramOpened { name, lines } => {
                 fill(Msg::ProgramOpened.tr(lang), &[name, &lines.to_string()])
             }
+            Status::SettingsOpened(name) => fill(Msg::SettingsOpened.tr(lang), &[name]),
             Status::MapOpened {
                 name,
                 measured,
@@ -552,6 +555,8 @@ pub struct Window {
     pub accept_doubtful: bool,
     /// The limits a levelled program must keep before it is written (the defaults of `apply`).
     pub limits: ApplyLimits,
+    /// The settings of the file that was opened (the defaults until one is).
+    pub settings: Settings,
     /// A project that keeps several maps and waits for one to be chosen, with their names.
     pub project_maps: Option<(PathBuf, Vec<String>)>,
     /// The existing file the last export asked about: exporting to it again replaces it.
@@ -580,6 +585,7 @@ impl Window {
             allow_reference_outside: false,
             accept_doubtful: false,
             limits: ApplyLimits::default(),
+            settings: Settings::default(),
             project_maps: None,
             confirm_overwrite: None,
         }
@@ -643,13 +649,14 @@ impl Window {
 
     /// The options of `correct` from the settings, checked the way the command line checks them.
     pub fn options(&self) -> Result<Options, Status> {
+        let mut options = Options::default();
+        self.settings.apply_to(&mut options);
         Ok(Options {
             max_segment_mm: self.number(Key::Segment)?,
             reference: (self.number(Key::RefX)?, self.number(Key::RefY)?),
             method: self.method,
             max_output_lines: self.whole(Key::MaxLines, 1.0, 100_000_000.0)?,
-            unknown_axis: crate::config::Settings::default().unknown_axis,
-            ..Options::default()
+            ..options
         })
     }
 
@@ -848,10 +855,38 @@ impl Window {
         }
     }
 
-    /// Opens a file dropped on the window: a map when it starts as one, a program otherwise.
+    /// Reads a settings file, the same as `--config` of the command line: from then on the window keeps its limits and its options.
+    pub fn open_settings(&mut self, path: &Path) -> bool {
+        let settings = read_text(path)
+            .and_then(|text| config::parse(&text).map_err(|e| format!("{}: {e}", path.display())));
+        match settings {
+            Ok(settings) => {
+                self.limits = settings.apply;
+                self.settings = settings;
+                if let Some(i) = self.fields.iter().position(|f| f.key == Key::MaxLines) {
+                    self.fields[i].text = settings.max_lines.to_string();
+                }
+                self.mark_stale();
+                self.status = Status::SettingsOpened(name_of(path));
+                true
+            }
+            Err(e) => {
+                self.status = Status::Failed(e);
+                false
+            }
+        }
+    }
+
+    /// Opens a file dropped on the window: a settings file when its name ends in `.cfg`, a map when it starts as one, a program otherwise.
     pub fn open_dropped(&mut self, path: &Path) -> bool {
         if is_project(path) {
             return self.open_project(path);
+        }
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("cfg"))
+        {
+            return self.open_settings(path);
         }
         match read_program(path, MAX_FILE_BYTES) {
             Ok((text, _)) if looks_like_map(&text) => self.open_map(path),
@@ -972,7 +1007,7 @@ impl Window {
         if self.accept_doubtful {
             limits.doubtful = Doubtful::Accept;
         }
-        let doubtful = spikes(&file.map, DEFAULT_SPIKE_MM);
+        let doubtful = spikes(&file.map, self.settings.spike_mm);
         if let Err(refusal) = apply_limits::check(&done.report, &done.text, &doubtful, &limits) {
             self.status = Status::Refused(refusal);
             return false;
